@@ -1,4 +1,5 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, expectTypeOf } from 'vitest';
+import type { AddSuppressionsParams } from './suppressions.js';
 import { client, generated, json, page, sent, serverError } from '../../test/helpers.js';
 
 describe('suppressions', () => {
@@ -37,5 +38,15 @@ describe('suppressions', () => {
     await kirora.suppressions.add({ emails: ['a@example.test'] });
 
     expect(calls).toHaveLength(2);
+  });
+
+  it('takes emails, phones or both, but not neither', () => {
+    expectTypeOf<{ emails: string[] }>().toExtend<AddSuppressionsParams>();
+    expectTypeOf<{ phones: string[] }>().toExtend<AddSuppressionsParams>();
+    expectTypeOf<{
+      emails: string[];
+      phones: string[];
+    }>().toExtend<AddSuppressionsParams>();
+    expectTypeOf<{}>().not.toExtend<AddSuppressionsParams>();
   });
 });

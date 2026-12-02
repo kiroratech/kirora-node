@@ -4,6 +4,8 @@ export * from './embed-sessions.js';
 export * from './events.js';
 export * from './lists.js';
 export * from './messages.js';
+export * from './sms-connections.js';
+export * from './sms-senders.js';
 export * from './suppressions.js';
 export * from './transactional.js';
 export * from './workspaces.js';

@@ -11,6 +11,7 @@ export const WEBHOOK_EVENTS = [
   'message.complained',
   'message.opened',
   'message.clicked',
+  'message.replied',
   'message.failed',
   'message.skipped',
   'message.sent',

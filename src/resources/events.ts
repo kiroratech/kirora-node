@@ -1,11 +1,15 @@
 import type { WithResponse } from '../core/client.js';
 import {
   Resource,
+  path,
   type CallOptions,
   type IdempotentCallOptions,
   type Schemas,
 } from './resource.js';
 
+// Not `Event`, which would shadow the global.
+/** An event as Kirora stored it: `accepted`, with its contact, or `rejected`, with why. */
+export type EventRecord = Schemas['Event'];
 export type TrackedEvent = Schemas['TrackedEvent'];
 export type TrackEventsBatchResult = Schemas['TrackEventsBatchResult'];
 
@@ -37,5 +41,14 @@ export class Events extends Resource {
     return this.unwrap('POST', '/v1/events/batch', options, {
       body,
     });
+  }
+
+  /**
+   * Returns one event, by the `id` `track()` gave it or the id of an event entry in a
+   * contact's timeline. An accepted event is found until its `expiresAt`, a rejected one
+   * for 30 days.
+   */
+  get(eventId: string, options: CallOptions = {}): Promise<WithResponse<EventRecord>> {
+    return this.unwrap('GET', path`/v1/events/${eventId}`, options);
   }
 }

@@ -31,9 +31,9 @@ module. Application values such as `campaignId` and `messageId` must be supplied
 ### Contacts
 
 ```ts
-await kirora.contacts.update(contact.id, { firstName: 'Ada' });
+await kirora.contacts.update(contact.id, { firstName: 'Alex' });
 
-const ada = await kirora.contacts.get('ada@example.com', { idType: 'email' });
+const alex = await kirora.contacts.get('alex@example.com', { idType: 'email' });
 ```
 
 Look up contacts by their Kirora ID, or pass `idType: 'email'` or
@@ -66,6 +66,13 @@ await kirora.events.track(
 );
 ```
 
+Read an event back by the `id` that `track()` returned:
+
+```ts
+const event = await kirora.events.get(eventId);
+console.log(event.status); // 'accepted', or 'rejected' with its `error`
+```
+
 Use a stable event ID for the idempotency key. See [Retries and idempotency](#retries-and-idempotency)
 and [batch requests](#batch-requests).
 
@@ -87,6 +94,21 @@ const { messages } = await kirora.transactional.send(
 
 Check delivery status with `kirora.messages`. Reuse the idempotency key only for
 the same receipt and request body.
+
+To send an SMS, connect an SMS provider to the workspace and send to a phone in E.164.
+Name a `senderId` from `kirora.smsSenders.list()` when the workspace has more than one
+sender:
+
+```ts
+await kirora.transactional.send(
+  {
+    to: { phone: '+447700900000' },
+    data: { code: '123456' },
+    sms: { body: 'Your code is {{ data.code }}' },
+  },
+  { idempotencyKey: 'login-code-123' },
+);
+```
 
 `transactional.cancel(messageId)` cancels a message scheduled with `sendAt`.
 
@@ -141,9 +163,15 @@ for await (const message of kirora.messages.list({ recipient: 'customer@example.
 }
 const message = await kirora.messages.get(messageId);
 
-// Addresses Kirora won't send to, such as after a bounce
-await kirora.suppressions.add({ emails: ['bounced@example.com'] });
+// Email addresses and phones Kirora won't send to, such as after a bounce
+await kirora.suppressions.add({
+  emails: ['bounced@example.com'],
+  phones: ['+447700900000'],
+});
 await kirora.suppressions.delete({ emails: ['bounced@example.com'] });
+for await (const suppression of kirora.suppressions.list({ channel: 'sms' })) {
+  console.log(suppression.address);
+}
 ```
 
 ## Optional fields
@@ -153,7 +181,7 @@ Set a nullable field to `null` to clear it:
 
 ```ts
 await kirora.contacts.update(contact.id, {
-  firstName: 'Ada',
+  firstName: 'Alex',
   lastName: null,
   // Phone is omitted and keeps its current value.
 });
@@ -167,7 +195,7 @@ import type { IdentifyContactParams } from '@kirora/node';
 
 const params: IdentifyContactParams = {
   externalId: 'example-user-123',
-  email: 'ada@example.com',
+  email: 'alex@example.com',
 };
 await kirora.contacts.identify(params);
 ```
@@ -178,18 +206,18 @@ Iterate over a list to fetch pages automatically, or `await` it for one page:
 
 ```ts
 // Fetch all matching contacts.
-for await (const contact of kirora.contacts.list({ query: 'ada' })) {
+for await (const contact of kirora.contacts.list({ query: 'alex' })) {
   console.log(contact.email);
 }
 
 // One page, with the total count on the first
-const page = await kirora.contacts.list({ query: 'ada' });
+const page = await kirora.contacts.list({ query: 'alex' });
 console.log(page.meta.count, page.data.length);
 
 // The next page: pass the cursor back with the same filters. It's null on the last page.
 const cursor = page.meta.pagination.nextCursor;
 if (cursor !== null) {
-  const next = await kirora.contacts.list({ query: 'ada', cursor });
+  const next = await kirora.contacts.list({ query: 'alex', cursor });
   console.log(next.data);
 }
 ```

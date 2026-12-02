@@ -27,24 +27,12 @@ export type PushInstallation = Schemas['PushInstallation'];
 export type IdentifyContactsBatchResult = Schemas['IdentifyContactsBatchResult'];
 export type DeleteContactsResult = Schemas['DeleteContactsResult'];
 
-// The generated input is the fields or a bare identifier, so it accepts a body with no
-// identifier. This keeps the fields and requires at least one identifier. Remove it once
-// codegen types that rule itself.
-type ContactIdentifier = { externalId: string } | { email: string } | { phone: string };
-
 /**
  * The body of `contacts.identify()`. At least one of `externalId`, `email` or `phone` is
  * required.
  */
-export type IdentifyContactParams = Exclude<
-  Schemas['IdentifyContactInput'],
-  ContactIdentifier
-> &
-  ContactIdentifier;
-export type IdentifyContactsBatchParams = Omit<
-  Schemas['IdentifyContactsBatchInput'],
-  'contacts'
-> & { contacts: IdentifyContactParams[] };
+export type IdentifyContactParams = Schemas['IdentifyContactInput'];
+export type IdentifyContactsBatchParams = Schemas['IdentifyContactsBatchInput'];
 export type UpdateContactParams = Schemas['UpdateContactInput'];
 export type DeleteContactsParams = Schemas['DeleteContactsInput'];
 export type MergeContactParams = Schemas['MergeContactInput'];

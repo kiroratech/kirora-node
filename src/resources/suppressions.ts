@@ -9,7 +9,7 @@ import {
   type Schemas,
 } from './resource.js';
 
-/** An email address the workspace won't send to, and why. */
+/** An email address or phone the workspace won't send to, in `address`, and why. */
 export type Suppression = Schemas['Suppression'];
 export type AddedSuppressions = Schemas['AddedSuppressions'];
 export type DeletedSuppressions = Schemas['DeletedSuppressions'];
@@ -22,7 +22,10 @@ export type SuppressionsListQuery = QueryOf<'listSuppressions'>;
 export type SuppressionsPage = PageOf<'listSuppressions'>;
 
 export class Suppressions extends Resource {
-  /** Lists the blocked email addresses, newest first. Filter by `email` to check one. */
+  /**
+   * Lists the blocked email addresses and phones, newest first. Filter by `channel` for
+   * one kind, or by `email` or `phone` to check one.
+   */
   list(
     query: SuppressionsListQuery = {},
     options: CallOptions = {},
@@ -31,8 +34,9 @@ export class Suppressions extends Resource {
   }
 
   /**
-   * Blocks up to 10,000 email addresses, with reason `imported`. One already blocked keeps
-   * its reason, and entries that aren't addresses come back in `invalid`.
+   * Blocks up to 10,000 email addresses and 10,000 phones in E.164, with reason
+   * `imported`. One already blocked keeps its reason, and invalid entries come back in
+   * `invalid`.
    */
   add(
     body: AddSuppressionsParams,
@@ -42,8 +46,8 @@ export class Suppressions extends Resource {
   }
 
   /**
-   * Unblocks up to 100 email addresses. Only `manual` and `imported` blocks can be removed:
-   * bounces, complaints and unsubscribes come back in `notRemovable`.
+   * Unblocks up to 100 email addresses and up to 100 phones. Only `manual` and `imported`
+   * blocks can be removed: bounces, complaints and unsubscribes come back in `notRemovable`.
    */
   delete(
     body: DeleteSuppressionsParams,

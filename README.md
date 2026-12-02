@@ -1,7 +1,7 @@
 # Kirora Node.js SDK
 
 Use the Kirora API from Node.js to manage contacts, track events, and send campaigns
-and transactional messages.
+and transactional messages by email, push and SMS.
 
 [Node.js guide](https://kirora.io/docs/sdks/node) ·
 [API reference](https://kirora.io/docs/api/reference) ·
@@ -59,7 +59,7 @@ const kirora = new Kirora(); // Reads KIRORA_API_KEY.
 try {
   const contact = await kirora.contacts.identify({
     externalId: 'example-user-123',
-    email: 'ada@example.com',
+    email: 'alex@example.com',
   });
   console.log('Contact ID:', contact.id);
 } catch (error) {
@@ -94,8 +94,8 @@ and throw on failure; see [error handling](#errors).
 phone. Retrieve and update a contact by email:
 
 ```ts
-const contact = await kirora.contacts.get('ada@example.com', { idType: 'email' });
-await kirora.contacts.update(contact.id, { firstName: 'Ada' });
+const contact = await kirora.contacts.get('alex@example.com', { idType: 'email' });
+await kirora.contacts.update(contact.id, { firstName: 'Alex' });
 ```
 
 Methods use Kirora IDs by default. Pass `{ idType: 'externalId' }` or
@@ -120,6 +120,8 @@ await kirora.events.track(
 Derive the idempotency key from the operation in your application, and reuse it when
 retrying that same operation with the same body.
 
+`events.get(eventId)` reads an event back by the `id` that `track()` returned.
+
 ### Transactional messages
 
 Complete your workspace's email sending setup and configure an email template first.
@@ -141,6 +143,9 @@ A send can succeed with parts of it left unsent, such as push for a contact with
 device or a `cc` copy to a suppressed address: check the result's `skippedChannels` and
 `skippedCopies`.
 
+To send an SMS, connect an SMS provider and pass `to: { phone }` with an `sms` body; see
+[SMS](docs/usage.md#transactional-messages) in the usage guide.
+
 `events.trackBatch()` and `transactional.sendBatch()` accept up to 100 entries.
 Check each entry in `results` for errors even when the call succeeds. Set each entry's
 `idempotencyKey` when retrying batches from your application. See [batch requests](docs/usage.md#batch-requests).
@@ -151,17 +156,19 @@ Check each entry in `results` for errors even when the call succeeds. Set each e
 
 ### Resources
 
-| Resource        | Use it to                                                                                  |
-| --------------- | ------------------------------------------------------------------------------------------ |
-| `contacts`      | Identify, update, merge, export, and delete contacts; manage preferences and push devices. |
-| `events`        | Track individual events or batches.                                                        |
-| `transactional` | Send messages individually or in batches; cancel scheduled messages.                       |
-| `campaigns`     | Create campaigns, check eligibility, send, and schedule.                                   |
-| `lists`         | Create lists and manage membership.                                                        |
-| `messages`      | Inspect sent messages.                                                                     |
-| `suppressions`  | Manage suppressed email addresses.                                                         |
-| `workspaces`    | Manage tenant workspaces with a partner key.                                               |
-| `embedSessions` | Create sessions for embedded Kirora builders.                                              |
+| Resource         | Use it to                                                                                  |
+| ---------------- | ------------------------------------------------------------------------------------------ |
+| `contacts`       | Identify, update, merge, export, and delete contacts; manage preferences and push devices. |
+| `events`         | Track individual events or batches, and read one back.                                     |
+| `transactional`  | Send messages individually or in batches; cancel scheduled messages.                       |
+| `campaigns`      | Create campaigns, check eligibility, send, and schedule.                                   |
+| `lists`          | Create lists and manage membership.                                                        |
+| `messages`       | Inspect sent messages.                                                                     |
+| `smsSenders`     | List the senders and sender groups an SMS can send from.                                   |
+| `smsConnections` | Inspect the workspace's SMS provider accounts.                                             |
+| `suppressions`   | Manage suppressed email addresses and phones.                                              |
+| `workspaces`     | Manage tenant workspaces with a partner key.                                               |
+| `embedSessions`  | Create sessions for embedded Kirora builders.                                              |
 
 See [resource examples](docs/usage.md#usage) and the
 [API reference](https://kirora.io/docs/api/reference) for endpoint requirements.
@@ -171,7 +178,7 @@ See [resource examples](docs/usage.md#usage) and the
 Use `for await` to fetch matching items across pages automatically:
 
 ```ts
-for await (const contact of kirora.contacts.list({ query: 'ada' })) {
+for await (const contact of kirora.contacts.list({ query: 'alex' })) {
   console.log(contact.id, contact.email);
 }
 ```
@@ -179,7 +186,7 @@ for await (const contact of kirora.contacts.list({ query: 'ada' })) {
 Use `break` to stop fetching more pages. To fetch a single page, `await` the same method:
 
 ```ts
-const page = await kirora.contacts.list({ query: 'ada' });
+const page = await kirora.contacts.list({ query: 'alex' });
 console.log(page.data, page.meta.pagination.nextCursor);
 ```
 

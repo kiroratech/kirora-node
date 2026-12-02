@@ -34,10 +34,10 @@ describe('contacts', () => {
   it('looks a contact up by email', async () => {
     const { kirora, calls } = client([json({ data: { id: 'c1' } })]);
 
-    await kirora.contacts.get('ada@example.test', { idType: 'email' });
+    await kirora.contacts.get('alex@example.test', { idType: 'email' });
 
     expect(calls[0]!.url).toBe(
-      'https://api.example.test/v1/contacts/ada%40example.test?idType=email',
+      'https://api.example.test/v1/contacts/alex%40example.test?idType=email',
     );
   });
 
@@ -177,7 +177,7 @@ describe('contacts, beyond reads', () => {
     const retried = client([serverError(), json({ data: { id: 'c1' } })]);
     await retried.kirora.contacts.update(
       'a@example.test',
-      { firstName: 'Ada' },
+      { firstName: 'Alex' },
       { idType: 'email' },
     );
     expect(retried.calls).toHaveLength(2);

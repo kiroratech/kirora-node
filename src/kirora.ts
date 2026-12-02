@@ -6,6 +6,8 @@ import {
   Events,
   Lists,
   Messages,
+  SmsConnections,
+  SmsSenders,
   Suppressions,
   Transactional,
   Workspaces,
@@ -26,7 +28,7 @@ export class Kirora {
   readonly contacts: Contacts;
   /** Static lists of contacts, whose members you add and remove yourself. */
   readonly lists: Lists;
-  /** Messages sent once to an audience, by email, push or both. */
+  /** Messages sent once to an audience, by email, push, SMS or several. */
   readonly campaigns: Campaigns;
   /** One-off messages to one recipient, such as receipts, outside campaigns. */
   readonly transactional: Transactional;
@@ -34,7 +36,11 @@ export class Kirora {
   readonly events: Events;
   /** The log of every message sent, from any campaign, journey or transactional send. */
   readonly messages: Messages;
-  /** Email addresses Kirora won't send to, such as after a bounce. */
+  /** The numbers and sender IDs an SMS can send from, and their groups. */
+  readonly smsSenders: SmsSenders;
+  /** The workspace's accounts with SMS providers. */
+  readonly smsConnections: SmsConnections;
+  /** Email addresses and phones Kirora won't send to, such as after a bounce. */
   readonly suppressions: Suppressions;
   /** Partner keys only: your tenants' workspaces. */
   readonly workspaces: Workspaces;
@@ -49,6 +55,8 @@ export class Kirora {
     this.transactional = new Transactional(this.client);
     this.events = new Events(this.client);
     this.messages = new Messages(this.client);
+    this.smsSenders = new SmsSenders(this.client);
+    this.smsConnections = new SmsConnections(this.client);
     this.suppressions = new Suppressions(this.client);
     this.workspaces = new Workspaces(this.client);
     this.embedSessions = new EmbedSessions(this.client);

@@ -196,6 +196,7 @@ const OPERATIONS = [
   'cancelWorkspaceDeletion',
   'trackEvent',
   'trackEventsBatch',
+  'getEvent',
   'listLists',
   'getList',
   'createList',
@@ -206,6 +207,12 @@ const OPERATIONS = [
   'sendTransactionalMessage',
   'sendTransactionalMessagesBatch',
   'cancelScheduledTransactionalMessage',
+  'listSmsSenders',
+  'getSmsSender',
+  'listSmsSenderGroups',
+  'getSmsSenderGroup',
+  'listSmsConnections',
+  'getSmsConnection',
 ];
 
 /**
@@ -249,10 +256,47 @@ function prune(spec) {
   return spec;
 }
 
+/** A branch that only requires fields, and maybe narrows them: "emails, phones or both". */
+const requiresFields = (branch) =>
+  Array.isArray(branch.required) &&
+  Object.keys(branch).every((key) => key === 'required' || key === 'properties');
+
+/**
+ * Spells out an `anyOf` of `requiresFields` branches as one whole object per branch; a
+ * property the branch narrows becomes the `allOf` of the object's and the branch's schema.
+ * openapi-typescript types such a bare branch as `unknown`, which erases the object.
+ */
+function expandRequiredAnyOf(value) {
+  if (Array.isArray(value)) return value.forEach(expandRequiredAnyOf);
+  if (typeof value !== 'object' || value === null) return;
+  Object.values(value).forEach(expandRequiredAnyOf);
+  if (!value.properties || !value.anyOf?.every(requiresFields)) return;
+  // `description` stays on the wrapper; the rest goes into each branch.
+  const { anyOf, description: _description, ...object } = value;
+  for (const key of Object.keys(object)) delete value[key];
+  value.anyOf = anyOf.map((branch) => {
+    const properties = { ...object.properties };
+    for (const [name, narrowed] of Object.entries(branch.properties ?? {})) {
+      const property = properties[name];
+      properties[name] = {
+        description: property.description,
+        allOf: [property, narrowed],
+      };
+    }
+    return {
+      ...object,
+      properties,
+      required: [...(object.required ?? []), ...branch.required],
+    };
+  });
+}
+
 // Generate everything before writing anything, so a failure can't leave a mix of
 // old and new files. `prune()` changes the spec, so the operations come first.
 const operations = operationsFile(spec);
-const models = astToString(await openapiTS(prune(spec), { defaultNonNullable: false }));
+prune(spec);
+expandRequiredAnyOf(spec.components);
+const models = astToString(await openapiTS(spec, { defaultNonNullable: false }));
 const outputs = new Map([
   ['../src/errors/error-codes.ts', constList('ERROR_CODES', errorCodes)],
   ['../src/webhooks/webhook-events.ts', constList('WEBHOOK_EVENTS', webhookEvents)],
