@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.3.0 — 2026-12-02
+
+### Breaking
+
+- `suppressions.add()` and `suppressions.delete()` take `emails`, `phones` or both, so
+  `emails` is optional. A `Suppression`'s `channel` can be `sms`, with the phone in
+  `address`.
+- Boolean query filters take `true` and `false`, not the strings `'true'` and `'false'`:
+  `contacts.list()`'s `suppressed`, `campaigns.list()`'s `archived` and
+  `pendingAgentReview`, and `messages.list()`'s `sent`, `delivered`, `bounced`,
+  `complained`, `opened` and `clicked`.
+
+### Added
+
+- SMS: transactional sends take `sms` and can go `to` a `phone`, and messages and
+  campaigns can have the `sms` channel.
+- `kirora.smsSenders` lists and gets SMS senders and sender groups, and
+  `kirora.smsConnections` the workspace's SMS providers.
+- `events.get()` returns one event, accepted or rejected.
+- `suppressions.list()` filters on `channel` and `phone`.
+- Webhook event `message.replied`.
+- Error codes `INTEGRATION_PAUSED`, `SOURCE_DISABLED`, `RECIPIENT_PHONE_MISSING`,
+  `SMS_NOT_CONNECTED`, `SMS_CONNECTION_INVALID`, `SMS_INSUFFICIENT_FUNDS`,
+  `SMS_SENDER_UNAVAILABLE` and `SMS_OPT_OUT_MISSING`.
+
 ## 0.2.0 — 2026-11-11
 
 ### Breaking

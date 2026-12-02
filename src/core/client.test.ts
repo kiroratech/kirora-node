@@ -227,7 +227,7 @@ describe('paths', () => {
       await expect(kirora.contacts.get(id, { idType: 'externalId' })).rejects.toThrow(
         TypeError,
       );
-      await expect(kirora.contacts.update(id, { firstName: 'Ada' })).rejects.toThrow(
+      await expect(kirora.contacts.update(id, { firstName: 'Alex' })).rejects.toThrow(
         TypeError,
       );
     }

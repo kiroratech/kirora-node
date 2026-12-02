@@ -9,7 +9,7 @@ export interface paths {
         };
         /**
          * List contacts
-         * @description Returns contacts in this workspace. To read one contact by its email address or your own id, use `GET /v1/contacts/{id}` with `idType`. `query` searches: it matches any part of the email address or name, ignoring case. `consent`, `suppressed`, `listId`, `segmentId`, `createdAfter` (inclusive) and `createdBefore` (exclusive) narrow the list and combine with each other and with `query`; an unknown list or segment is a 404. Each item is shaped like a single contact read: it carries its email suppression and the lists it is in (`listIds`). `meta.count` counts every contact matching the filters, up to 10000: beyond that it reports the cap and `meta.countExact` is `false`; both are counted on the first page only (null with a `cursor`). Results are newest first and cursor-paginated: pass `meta.pagination.nextCursor` back as `cursor` until it comes back `null`. The cursor is opaque — do not construct or parse one.
+         * @description Lists the contacts in this workspace, newest first, with filters to narrow them. See [Contacts](/docs/api/contacts#list-contacts).
          *
          *     Requires API-key scope: `contacts:read`.
          */
@@ -33,7 +33,7 @@ export interface paths {
         put?: never;
         /**
          * Create or update a contact
-         * @description Creates or updates a contact, matched by `externalId`, then `email`, then `phone` rather than by id, and created if none matches. A write whose lower-ranked identifier matches a contact that holds a different value for a higher-ranked one (a phone matching a contact with another email) names two people and is refused with 409 `CONFLICT`, `details.field` the identifier that differs. Consent flags that are omitted keep their current value rather than resetting to false. Granting consent, on a channel or (in `topics`) a topic, needs `consent.statement`, how the contact agreed; without it the write is refused with 400 `VALIDATION_ERROR` at `consent.statement`. Withdrawing needs none. `attributes` merge as on update: `null` removes a key. `topics` sets topic choices in the same write, each recorded in consent changes as `PUT /v1/contacts/{id}/topics/{topicId}` records it. `lists` adds the contact to lists by name, creating a list that does not exist yet; joining one starts any journey triggered by joining it. This is the endpoint to use for ingestion. Agent keys are refused with 403.
+         * @description Creates or updates a contact, matched by `externalId`, then `email`, then `phone`, and creates it if none matches. This is the endpoint to use for ingestion. See [Contacts](/docs/api/contacts#create-or-update-a-contact).
          *
          *     Requires API-key scope: `contacts:write`.
          */
@@ -55,7 +55,7 @@ export interface paths {
         put?: never;
         /**
          * Identify contacts in a batch
-         * @description Creates or updates up to 100 contacts in one request, each resolved and written exactly as `POST /v1/contacts/identify` would, in order. One contact refused, an invalid one included, does not stop the rest: its entry carries the error a single identify would have returned, a 400 `VALIDATION_ERROR` naming the field for a contact that does not validate. Only a body that is not 1 to 100 contacts is refused whole. Draws on the high-volume rate budget, shared with transactional sends, as one request per contact; for a larger sync, send several batches. Agent keys are refused with 403.
+         * @description Creates or updates up to 100 contacts in one request, each written as `POST /v1/contacts/identify` would. One failed contact does not stop the rest. See [Contacts](/docs/api/contacts#identify-contacts-in-a-batch).
          *
          *     Requires API-key scope: `contacts:write`.
          */
@@ -75,7 +75,7 @@ export interface paths {
         };
         /**
          * Retrieve a contact
-         * @description Returns one contact, including its current email suppression state.
+         * @description Returns one contact, including its current email suppression state. See [Contacts](/docs/api/contacts#retrieve-a-contact).
          *
          *     Requires API-key scope: `contacts:read`.
          */
@@ -84,7 +84,7 @@ export interface paths {
         post?: never;
         /**
          * Delete a contact
-         * @description Deletes one contact and its data, for a right-to-erasure request: its events, list memberships, consent changes and journey enrollments go with it. Journey messages go with the enrollments; campaign and transactional messages are kept for campaign totals but anonymised: the address, content and provider ids are removed and nothing links them to the person. Address suppressions are kept, so a deleted address that is imported again is still not mailed. While a message to the contact is being handed to the provider, which takes seconds, it answers 409 `CONTACT_SEND_IN_PROGRESS`; retry shortly. A message waiting to be retried is skipped (`contact_deleted`) instead; a push that already reached one of the contact's devices is marked `sent`, and one a push service refused is marked `failed`, as it would have ended anyway. It cannot be undone. Requires `contacts:delete`; agent keys are refused.
+         * @description Deletes one contact and its data, for a right-to-erasure request. It cannot be undone. See [Contacts](/docs/api/contacts#delete-a-contact).
          *
          *     Requires API-key scope: `contacts:delete`.
          */
@@ -93,7 +93,7 @@ export interface paths {
         head?: never;
         /**
          * Update a contact
-         * @description Merges the supplied fields into an existing contact; omitted fields are left alone, and `attributes` is merged key by key rather than replaced; a key set to `null` is removed (JSON Merge Patch). Granting consent, on a channel or a topic, needs `consent.statement`, how the contact agreed; without it the write is refused with 400 `VALIDATION_ERROR` at `consent.statement`. Agent keys cannot mutate contacts or consent and are refused with 403.
+         * @description Updates the fields you send on an existing contact and leaves the rest alone. `attributes` merge key by key; `null` removes a key. See [Contacts](/docs/api/contacts#update-a-contact).
          *
          *     Requires API-key scope: `contacts:write`.
          */
@@ -111,7 +111,7 @@ export interface paths {
         put?: never;
         /**
          * Delete contacts
-         * @description Deletes up to 100 contacts, each named by `contactId`, `externalId` or `email`, and reports an outcome per contact. For each one deleted, its events, list memberships, consent changes and journey enrollments go with it. Journey messages go with the enrollments; campaign and transactional messages are kept for campaign totals but anonymised: the address, content and provider ids are removed and nothing links them to the person. Address suppressions are kept, so a deleted address that is imported again is still not mailed. `send_in_progress` means a message was being handed to the provider; retry that one shortly. Requires `contacts:delete`; agent keys are refused.
+         * @description Deletes up to 100 contacts, each named by `contactId`, `externalId` or `email`, and reports an outcome per contact. See [Contacts](/docs/api/contacts#delete-contacts).
          *
          *     Requires API-key scope: `contacts:delete`.
          */
@@ -133,7 +133,7 @@ export interface paths {
         put?: never;
         /**
          * Merge a contact into another
-         * @description Merges this contact, a duplicate, into the one `keep` names, for one person recorded twice. The kept contact keeps its values and gains any the duplicate had that it lacks: identifiers, name, timezone, country, locale, and attributes and dates by key. An email address or phone it gains brings that channel's consent with it; its own consent otherwise stands. The duplicate's messages, events, conversions, devices and consent changes move to the kept contact; its lists and suppressions are added, and its topic choices fill in topics the kept contact has not chosen. Then the duplicate is deleted, ending its journey enrollments. It cannot be undone. While a message to either is being handed to the provider, which takes seconds, it returns 409 `CONTACT_SEND_IN_PROGRESS`; retry shortly. A message waiting to be retried moves to the kept contact and still sends; the duplicate's copy of a campaign both received is skipped (`contact_deleted`) instead; a push that already reached one of the duplicate's devices is marked `sent`, and one a push service refused is marked `failed`, as it would have ended anyway. A `keep` that names no contact is a 404, and merging a contact into itself a 400 at `keep`.
+         * @description Merges a duplicate contact into the one `keep` names, for one person recorded twice. The duplicate is deleted, and this cannot be undone. See [Contacts](/docs/api/contacts#merge-a-contact-into-another).
          *
          *     Requires API-key scope: `contacts:write`.
          */
@@ -153,7 +153,7 @@ export interface paths {
         };
         /**
          * Export a contact's data
-         * @description Returns everything held about one contact, for answering a right-of-access request: profile, consent changes, events, messages, lists, segments, topics, journeys, push devices (without tokens), form submissions, conversions and suppressions. Data past the retention periods is no longer held, so it is not included. The response is streamed as it is read, so a long history arrives without a length. Each export is recorded in the audit log.
+         * @description Returns everything held about one contact, for answering a right-of-access request. Each export is recorded in the audit log. See [Contacts](/docs/api/contacts#export-a-contacts-data).
          *
          *     Requires API-key scope: `contacts:read`.
          */
@@ -175,7 +175,7 @@ export interface paths {
         };
         /**
          * List a contact's lists
-         * @description Returns the lists one contact belongs to, with the time each membership began. Results are cursor-paginated: pass `meta.pagination.nextCursor` back as `cursor` until it comes back `null`. The cursor is opaque — do not construct or parse one.
+         * @description Returns the lists one contact belongs to, with the time each membership began. Results are cursor-paginated: pass `meta.pagination.nextCursor` back as `cursor` until it comes back `null`. The cursor is opaque — do not construct or parse one. See [Contacts](/docs/api/contacts#list-a-contacts-lists).
          *
          *     Requires API-key scope: `contacts:read`.
          */
@@ -197,7 +197,7 @@ export interface paths {
         };
         /**
          * List a contact's topics
-         * @description Lists every topic, with whether it reaches this contact.
+         * @description Lists every topic, with whether it reaches this contact. See [Contacts](/docs/api/contacts#list-a-contacts-topics).
          *
          *     Requires API-key scope: `contacts:read`.
          */
@@ -220,7 +220,7 @@ export interface paths {
         get?: never;
         /**
          * Set a contact's topic choice
-         * @description Joins a contact to a topic or removes them from it, in the shape identify's `topics` takes: `subscribed: true` or `false` holds for every channel and clears channel choices; `{ "email": true, "push": false }` sets each channel named and leaves the others (keep Product updates by email, not by push). Never an agent key, as for consent. Each change is recorded in consent changes with the member or key as actor. Joining on any channel needs `statement`, how the contact agreed, recorded as the proof; without it the request is refused with 400 `VALIDATION_ERROR` at `statement`. Leaving needs none.
+         * @description Joins a contact to a topic or removes them from it, for every channel or for chosen channels. A `statement` is needed to join. See [Contacts](/docs/api/contacts#set-a-contacts-topic-choice).
          *
          *     Requires API-key scope: `contacts:write`.
          */
@@ -241,7 +241,7 @@ export interface paths {
         };
         /**
          * List a contact's push installations
-         * @description Lists the devices and browsers registered against a contact, newest first, including inactive ones (`active: false` after a sign-out, a refused permission, or a provider reporting the device gone). The device token or browser subscription is never returned.
+         * @description Lists the devices and browsers registered against a contact, newest first, including inactive ones (`active: false` after a sign-out, a refused permission, or a provider reporting the device gone). The device token or browser subscription is never returned. See [Contacts](/docs/api/contacts#list-a-contacts-push-installations).
          *
          *     Requires API-key scope: `contacts:read`.
          */
@@ -249,7 +249,7 @@ export interface paths {
         put?: never;
         /**
          * Register a push installation
-         * @description Registers a device or browser subscription against a contact so push can reach it. Re-registering the same token updates the existing installation rather than creating a duplicate. With `idType=externalId`, `{id}` is your own id for the contact, so a backend that knows only its user id can register a device without looking the contact up first. A revoked permission is reported as `{ pushAppId, externalInstallationId, permission: "denied", lastSeenAt }` with the `lastSeenAt` of the latest registration; if the device registered again since, the report is refused with 409 `CONFLICT`, and an installation never registered is 404. Returns 201 when the installation is new and 200 when it was already registered.
+         * @description Registers a device or browser subscription against a contact so push can reach it. Registering the same token again updates the existing installation. See [Contacts](/docs/api/contacts#register-a-push-installation).
          *
          *     Requires API-key scope: `contacts:write`.
          */
@@ -272,7 +272,7 @@ export interface paths {
         post?: never;
         /**
          * Delete a push installation
-         * @description Stops push to the device you registered as `externalInstallationId` for this contact, in every push app it registered with, as the SDK does on sign-out. Use it on sign-out, or when the device reports its token is no longer valid. The record is kept, marked `active: false`, so `listPushInstallations` still shows it; registering the device again turns it back on. To delete a person's data, delete the contact (`deleteContact`). A device the contact never registered is a 404.
+         * @description Stops push to one device of a contact, as the SDK does on sign-out; the record is kept, marked `active: false`. See [Contacts](/docs/api/contacts#delete-a-push-installation).
          *
          *     Requires API-key scope: `contacts:write`.
          */
@@ -293,7 +293,7 @@ export interface paths {
         put?: never;
         /**
          * Track an event
-         * @description Records a behavioural event against a contact. Events drive journey triggers and segment rules, so this is the main ingestion endpoint for product activity. The event and its processing obligation are stored atomically: a 201 confirms storage, while journey and conversion effects run asynchronously afterwards. Name the contact by exactly one of `contactId`, `externalId` or `email`; a contact that does not exist is a 404, never created: identify it first. `occurredAt` defaults to now and may be at most 24 hours in the future; an event that arrives more than 72 hours after its `occurredAt` starts no journey, but still counts for history, exits and waits. Names are case-sensitive, up to 128 characters with no control characters, with leading and trailing spaces removed; those beginning with `contact.` are reserved for platform events. A workspace tracks at most 1,000 distinct names: a new one past that is refused with `EVENT_NAME_LIMIT_REACHED`, so keep ids and prices in `properties`. Send an `Idempotency-Key` from your own event id: without one, every request records a new event, so a retry after a timeout can record it twice and start a journey twice. A repeated `Idempotency-Key` with the same body returns the receipt first stored, with `Idempotency-Replay: true`; with a different body it is a 409 `IDEMPOTENCY_KEY_REUSED`. The body must be JSON (`Content-Type: application/json`). On the Free plan, which records only Kirora's own events, it is refused with 403 `PLAN_FEATURE_UNAVAILABLE`.
+         * @description Records a behavioural event against a contact, which drives journey triggers and segment rules. Send an `Idempotency-Key` so a retry cannot record it twice. See [Events](/docs/api/events#track-an-event).
          *
          *     Requires API-key scope: `events:write`.
          */
@@ -315,11 +315,33 @@ export interface paths {
         put?: never;
         /**
          * Track events in a batch
-         * @description Tracks up to 100 events in one request, each stored exactly as `POST /v1/events/track` would, in order, under its own `idempotencyKey` in place of the header. One event refused does not stop the rest: its entry carries the error a single track would have returned, and a key already used returns the stored event with `replayed: true`, or `IDEMPOTENCY_KEY_REUSED` if the event differs. An entry without a key is recorded every time it is sent. Retry a failed batch whole; the keys stop anything being stored twice. Counts against the rate limit as one request per event. On the Free plan the whole batch is refused with 403 `PLAN_FEATURE_UNAVAILABLE`.
+         * @description Tracks up to 100 events in one request, each stored as a single track would, in order. One refused event does not stop the rest. See [Events](/docs/api/events#track-events-in-a-batch).
          *
          *     Requires API-key scope: `events:write`.
          */
         post: operations["trackEventsBatch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/events/{eventId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get an event
+         * @description Returns one event by its `id`, accepted or rejected, in the shape `GET /events` lists it. See [Events](/docs/api/events#get-an-event).
+         *
+         *     Requires API-key scope: `events:read`.
+         */
+        get: operations["getEvent"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -335,7 +357,7 @@ export interface paths {
         };
         /**
          * List lists
-         * @description Returns lists in this workspace. Results are cursor-paginated: pass `meta.pagination.nextCursor` back as `cursor` until it comes back `null`. The cursor is opaque — do not construct or parse one.
+         * @description Returns lists in this workspace. Results are cursor-paginated: pass `meta.pagination.nextCursor` back as `cursor` until it comes back `null`. The cursor is opaque — do not construct or parse one. See [Contacts](/docs/api/contacts#list-lists).
          *
          *     Requires API-key scope: `lists:read`.
          */
@@ -343,7 +365,7 @@ export interface paths {
         put?: never;
         /**
          * Create a list
-         * @description Creates a static list: membership is explicit, unlike a segment, which is evaluated from rules. Names are unique within the workspace, ignoring case: "VIP" and "vip" are one list (409 `ALREADY_EXISTS`).
+         * @description Creates a static list: membership is explicit, unlike a segment, which is evaluated from rules. Names are unique within the workspace, ignoring case: "VIP" and "vip" are one list (409 `ALREADY_EXISTS`). See [Contacts](/docs/api/contacts#create-a-list).
          *
          *     Requires API-key scope: `lists:write`.
          */
@@ -363,7 +385,7 @@ export interface paths {
         };
         /**
          * Retrieve a list
-         * @description Returns one list. Its members are read with `GET /v1/contacts?listId=`, which takes the same filters and pages as any contact list.
+         * @description Returns one list. Its members are read with `GET /v1/contacts?listId=`, which takes the same filters and pages as any contact list. See [Contacts](/docs/api/contacts#retrieve-a-list).
          *
          *     Requires API-key scope: `lists:read`.
          */
@@ -372,7 +394,7 @@ export interface paths {
         post?: never;
         /**
          * Delete a list
-         * @description Deletes the list and its membership records. The contacts themselves are not deleted. Refused with one 409 `IN_USE` naming everything that blocks it, in the shape of `getListUsage`: campaigns not yet sent or cancelled (A/B tests included) whose audience, rules or exclusions name it, or whose content has a block shown only to, or hidden from, its members (`details.campaigns`), published forms not archived that add submitters to it or name it in a field (`details.forms`): without the list a form refuses every submission. Also goals not retired (`details.goals`), active or paused journeys (`details.journeys`), segments whose rules name it (`details.segments`), and templates (the draft or the published version) and shared blocks with such a block (`details.templates`, `details.sharedBlocks`): a "not in this list" rule must not outlive the list. Change or end those first. A sent or cancelled campaign does not block it: the campaign keeps its recipients and messages, the list leaves its `listIds` (`null` once none is left) and `audienceName` keeps the names of the lists it went to.
+         * @description Deletes a list and its membership records; the contacts are kept. Refused while a campaign, form, goal, journey or segment still uses it. See [Contacts](/docs/api/contacts#delete-a-list).
          *
          *     Requires API-key scope: `lists:write`.
          */
@@ -381,7 +403,7 @@ export interface paths {
         head?: never;
         /**
          * Update a list
-         * @description Renames a list or changes its description. Membership is managed through the member operations, not here.
+         * @description Renames a list or changes its description. Membership is managed through the member operations, not here. See [Contacts](/docs/api/contacts#update-a-list).
          *
          *     Requires API-key scope: `lists:write`.
          */
@@ -399,7 +421,7 @@ export interface paths {
         put?: never;
         /**
          * Add contacts to a list
-         * @description Adds up to 500 contacts to a list in one batch, named by exactly one of `contactIds`, `externalIds` or `emails`. Contacts already in the list are skipped rather than rejected, so the call is safe to repeat; the response reports how many were actually added, and lists in `notFound` the identifiers that name no contact in this workspace (no contact is created). Each contact added records a `contact.added_to_list` event, which starts the journeys triggered by joining the list: adding 500 people to a list with a welcome journey starts 500 welcome journeys. Because that sends without a person confirming it, agent keys are refused with 403 `AGENT_KEY_REFUSED`.
+         * @description Adds up to 500 contacts to a list in one batch, named by `contactIds`, `externalIds` or `emails`. Contacts already in the list are skipped. See [Contacts](/docs/api/contacts#add-contacts-to-a-list).
          *
          *     Requires API-key scope: `lists:write`.
          */
@@ -421,7 +443,7 @@ export interface paths {
         put?: never;
         /**
          * Delete contacts from a list
-         * @description Takes up to 500 contacts out of a list in one batch, named by exactly one of `contactIds`, `externalIds` or `emails`: a POST, since some clients and proxies drop the body of a DELETE. The contacts themselves are kept. Contacts that were not members are ignored; the response reports how many were actually taken out, and lists in `notFound` the identifiers that name no contact in this workspace. Agent keys are refused with 403 `AGENT_KEY_REFUSED`.
+         * @description Takes up to 500 contacts out of a list in one batch; the contacts themselves are kept. A POST, since some proxies drop the body of a DELETE. See [Contacts](/docs/api/contacts#delete-contacts-from-a-list).
          *
          *     Requires API-key scope: `lists:write`.
          */
@@ -443,19 +465,7 @@ export interface paths {
         put?: never;
         /**
          * Send a transactional message
-         * @description Sends a one-off message to one recipient — a receipt, a password reset, a confirmation — bypassing campaigns. It ignores marketing preferences (it is the critical tier) but respects suppression. Agent keys are refused with 403.
-         *
-         *     **Channels.** Give `email`, `push`, or both. With both, each one the contact can receive is sent. `fallbackOrder: ["email", "push"]` tries them in that order instead: the first the contact can receive goes, and each later one waits as a fallback (`fallbackFor`), sent only when the one before it fails, is skipped or bounces (an email gets 15 minutes to bounce), else skipped with reason `fallback_not_needed`. A fallback is charged only when it goes; with no room left in the plan by then it is skipped with reason `plan_limit_reached`. A channel the contact cannot receive, or the plan has no room for, is passed over and listed in `skippedChannels` with its error code; only when none is left does the send fail, with that channel's error. So without `fallbackOrder` too, a 202 can leave a channel unsent: check `skippedChannels`. The response lists one message per channel stored, and one per `cc` or `bcc` copy. Each copy is its own message with its own bounces, and an address that cannot take one is listed in `skippedCopies` while the send goes on.
-         *
-         *     **Data.** `data` holds the values the content reads as `{{ data.<key> }}`, once for every channel: a stored template, inline email, and the push `title` and `body`. Inline content (email or push) whose `{{ data.<key> }}` tag has no value in `data`, and no default, is refused with 400 rather than sent blank.
-         *
-         *     **Email.** Inline (`subject`, `from`, `html`, optional `text`, `previewText`, `replyTo`), or a stored template named by `template` (its alias, such as `password-reset`, or its id). The template's published version is rendered when the request is accepted and supplies the envelope; each envelope field given overrides it. The result needs a `subject` and a `from` (409 `TEMPLATE_ENVELOPE_INCOMPLETE`), and the `from` domain must be verified. A template never published is 409 `TEMPLATE_NOT_PUBLISHED`. Email is tracked only when `tracking` asks, and never for a contact in the EEA or the UK; `threading` continues a conversation. `attachments`, `threading` and `tracking` sit inside `email`.
-         *
-         *     **Push.** `push` takes the notification fields (`title`, `body`, `actionUrl`, …) beside `pushProjectId`, which is needed only when the workspace has several push projects. Unlike email, push needs the contact's push consent (`consent.push`) besides a device that allows notifications.
-         *
-         *     **Recipient.** `to` names one `contactId`, `externalId` or `email`, and nothing else: set a contact's name or attributes with `POST /v1/contacts/identify` first. An `email` that matches no contact creates one for transactional mail only.
-         *
-         *     **Retries.** Send an `Idempotency-Key` header to make a retry safe. A retry with the same key and request returns the first result, with `Idempotency-Replay: true`, and sends nothing again; the same key with a different request is 409 `IDEMPOTENCY_KEY_REUSED`. Without a key, every request sends: a retry after a timeout can send the message twice. A replay answers from the messages as they are now, so its `status` can differ from the first answer, and an `externalId` or `email` recipient the first request created or updated stays so even when the send itself was refused. Set `correlationId` to your own reference: it is echoed on each message's webhooks and its read, and `GET /v1/messages?correlationId=` finds them. `sendAt` times the send, email and push alike.
+         * @description Sends a one-off message to one recipient, such as a receipt or a password reset, on email, push, SMS or several channels at once. It skips campaigns and marketing preferences but respects suppression. See [Transactional messages](/docs/api/transactional#send-a-transactional-message).
          *
          *     Requires API-key scope: `transactional:send`.
          */
@@ -477,7 +487,7 @@ export interface paths {
         put?: never;
         /**
          * Send transactional messages in a batch
-         * @description Sends up to 100 transactional messages in one request. Each entry of `messages` holds a single send (see `POST /v1/transactional/messages`) as its `message`, optionally with its own `idempotencyKey`, and gets its own result: `results` keeps the order of `messages`, each with its `messages` (one per channel the entry sends on) and `replayed`, or the `error` a single send would have returned. One refused entry does not stop the rest. The call counts against the rate limit as one request per entry.
+         * @description Sends up to 100 transactional messages in one request, each with its own result. See [Transactional messages](/docs/api/transactional#send-transactional-messages-in-a-batch).
          *
          *     Requires API-key scope: `transactional:send`.
          */
@@ -499,7 +509,7 @@ export interface paths {
         put?: never;
         /**
          * Cancel a scheduled transactional message
-         * @description Stops a message sent with `sendAt` before it goes: it becomes `skipped` with `skip.reason` `cancelled`, its email or push goes back to the plan allowance, and `message.skipped` is published. Cancelling an email also cancels its `cc` and `bcc` copies. Cancelling it again answers 200 with the message as it is. Once a worker has started sending it, or it went at once, the response is 409 `CONFLICT`. Agent keys are refused with 403.
+         * @description Stops a message sent with `sendAt` before it goes, and returns its allowance to the plan. See [Transactional messages](/docs/api/transactional#cancel-a-scheduled-transactional-message).
          *
          *     Requires API-key scope: `transactional:send`.
          */
@@ -519,7 +529,7 @@ export interface paths {
         };
         /**
          * List campaigns
-         * @description Returns campaigns in this workspace, newest first by default. Pass `status` to list only campaigns in that state. Results are cursor-paginated: pass `meta.pagination.nextCursor` back as `cursor` until it comes back `null`. The cursor is opaque — do not construct or parse one.
+         * @description Lists the campaigns in this workspace, newest first. See [Campaigns](/docs/api/campaigns#list-campaigns).
          *
          *     Requires API-key scope: `campaigns:read`.
          */
@@ -527,7 +537,7 @@ export interface paths {
         put?: never;
         /**
          * Create a campaign
-         * @description Creates a campaign in `draft`, targeting email, push, or both. A draft saves unfinished: only `name` is required, and the audience and each channel's content may come later (content for a channel not selected is refused). What is given is checked, so a bad merge tag is caught on save. Sending, scheduling or confirming needs it whole: 409 `DRAFT_INCOMPLETE` lists each missing field in `errors`, and the eligibility check shows the same. Every contact receives each selected channel they can be reached on and have consented to. Email content is a template snapshot — a schema version, block tree and theme — not a subject and body; build it from a template rather than by hand. Creating does not send: use the send or schedule operation once the campaign is ready.
+         * @description Creates a campaign in `draft` for email, push, SMS or several; only `name` is required. Creating does not send. See [Campaigns](/docs/api/campaigns#create-a-campaign).
          *
          *     Requires API-key scope: `campaigns:write`.
          */
@@ -547,7 +557,7 @@ export interface paths {
         };
         /**
          * Retrieve a campaign
-         * @description Returns one campaign including its full content snapshot and audience selection.
+         * @description Returns one campaign including its full content snapshot and audience selection. See [Campaigns](/docs/api/campaigns#retrieve-a-campaign).
          *
          *     Requires API-key scope: `campaigns:read`.
          */
@@ -569,7 +579,7 @@ export interface paths {
         };
         /**
          * Retrieve a campaign's eligibility
-         * @description Reports everything that would stop this campaign sending, without attempting a send: `canSend` is true when nothing does. Campaign-wide blockers sit at the top; each selected channel reports its own reach and blockers. Every blocker is `{ code, message, field? }`: `code` to branch on, `message` written for whoever fixes it, and for `draft_incomplete` the `field` still missing (a missing email body is `content.email` under the email channel). Sending is all or nothing, so one blocker anywhere stops every channel. Call this before `POST /v1/campaigns/{id}/send` to turn a 409 into an actionable list. The warnings (`contentWarnings`, `abTestWarnings`, the email channel's `mergeTagSkipped`) never stop a send. This is an estimate: it neither reserves quota nor guarantees delivery.
+         * @description Reports everything that would stop a campaign sending, without attempting a send. `canSend` is true when nothing does. See [Campaigns](/docs/api/campaigns#retrieve-a-campaigns-eligibility).
          *
          *     Requires API-key scope: `campaigns:read`.
          */
@@ -593,7 +603,7 @@ export interface paths {
         put?: never;
         /**
          * Schedule a campaign
-         * @description Sets when a draft sends, and moves it to `scheduled`; on a campaign already `scheduled` whose send has not begun, moves it to the new time. `type: "fixed"` sends to everyone at `sendAt`, which must be in the future (400 `INVALID_SCHEDULE`). `type: "local_time"` sends to each contact at `localDateTime` on their own clock (`timezoneIfUnknown` for contacts without a timezone, else the workspace's). It may already have passed in some timezones: the send then starts at once, and `ifTimeHasPassed` says whether those contacts get it now, the next day or not at all; it is refused only once it has passed everywhere. The campaign answers with the computed `schedule.startsAt`. An A/B test with a local time sends its test share by each contact's own time; the automatic decision comes `decideAfter` after that time has passed in the last timezone (UTC-12), and the winner goes to the rest at that time of day where they are, the next time it comes round. An unfinished draft returns 409 `DRAFT_INCOMPLETE`, and every channel must be ready, as for sending. An archived campaign returns 409 `CONFLICT`. Agent keys are refused with 403. A campaign an agent wrote or edited returns 409 `AGENT_CONFIRMATION_REQUIRED` until a person confirms it in the dashboard.
+         * @description Sets when a draft campaign sends, at one fixed time or at each contact's local time, and moves it to `scheduled`. See [Campaigns](/docs/api/campaigns#schedule-a-campaign).
          *
          *     Requires API-key scope: `campaigns:send`.
          */
@@ -615,7 +625,7 @@ export interface paths {
         put?: never;
         /**
          * Send a campaign
-         * @description Queues the campaign for immediate delivery: it turns `sending`, then `sent` once every message is queued. With a `delivery.rateLimit` it stays `sending` while its messages go out over the period, and turns `sent` once the last has gone or expired. A campaign is sent at most once: sending one that has already gone returns it again, so a retry after a timeout never sends twice. Every selected channel must be ready — a verified sending domain for email (409 `SENDING_DOMAIN_UNVERIFIED`, or `SENDING_DOMAIN_DMARC_MISSING` while it has no DMARC record), a configured app for push — and nothing is sent while any is blocked. An unfinished draft returns 409 `DRAFT_INCOMPLETE` with each missing field in `errors`. An archived campaign returns 409 `CONFLICT`; unarchive it first. Agent keys are refused with 403. A campaign an agent wrote or edited returns 409 `AGENT_CONFIRMATION_REQUIRED` until a person confirms it in the dashboard.
+         * @description Queues a campaign for immediate delivery. A campaign is sent at most once, so a retry never sends twice. See [Campaigns](/docs/api/campaigns#send-a-campaign).
          *
          *     Requires API-key scope: `campaigns:send`.
          */
@@ -637,7 +647,7 @@ export interface paths {
         put?: never;
         /**
          * Trigger a campaign
-         * @description Sends a draft now, once, to the contacts `recipients` names, by `contactId`, `externalId` or `email`, instead of its saved audience; it needs none. Each person may carry their own `data`, read in the content as `{{ data.<key> }}` over the shared `data`: "the item in your basket is now cheaper", to each their item. Up to 5,000 recipients, the request up to 10 MB. A recipient that names no contact is not sent and comes back in `notFound`; one contact listed twice is refused with 400. Each message is checked as any campaign send is (consent, suppression, topic, limits), and a message whose content reads a value its recipient lacks is skipped with `missing_merge_tag`. Data is kept on a message only until it is sent. A campaign whose content reads `data` can go out only this way. A campaign is sent at most once, and every channel must be ready, as for a send. An `Idempotency-Key` header is required, and is kept with the campaign for as long as it exists: a retry with the same key and request returns the first response, `notFound` included, with `Idempotency-Replay: true`; the same key with a different request is 409 `IDEMPOTENCY_KEY_REUSED`, and any other trigger of a campaign already sent is 409 `CONFLICT`: to send again, duplicate it. Agent keys are refused with 403, and a campaign an agent wrote or edited returns 409 `AGENT_CONFIRMATION_REQUIRED` until a person confirms it in the dashboard.
+         * @description Sends a draft now, once, to the contacts you list in `recipients`, each optionally with its own `data`. Needs an `Idempotency-Key` header. See [Campaigns](/docs/api/campaigns#trigger-a-campaign).
          *
          *     Requires API-key scope: `campaigns:send`.
          */
@@ -657,9 +667,7 @@ export interface paths {
         };
         /**
          * List outbound messages
-         * @description Lists the workspace message log: one row per outbound message from campaigns, journeys and transactional sends, newest first, whether it was sent, is still queued, or was skipped or failed. `campaign` and `journey` say where a row came from (neither, for a transactional send), and `bounce`, `failure` or `skip` what became of it.
-         *
-         *     **Filters.** `recipient` matches the address a message was sent to, and also email messages not yet given one (queued, or skipped before sending) whose contact's current email is that address. Messages past the retention period name no one and match no `recipient`. `query` is a search: part of the recipient's address or name, matched against the contact each message went to. `campaignId` and `journeyId` narrow to one source, and `stepId` with `journeyId` to one step of the journey, in every version of its steps. `templateId` and `correlationId` narrow to transactional sends, from one stored template or carrying your own reference. `opened` and `clicked` split by engagement. `createdAfter` is inclusive and `createdBefore` exclusive. No total is returned.
+         * @description Lists the workspace message log, one row per outbound message from campaigns, journeys and transactional sends, newest first. See [Message log and exports](/docs/api/messages#list-outbound-messages).
          *
          *     Requires API-key scope: `messages:read`.
          */
@@ -681,7 +689,7 @@ export interface paths {
         };
         /**
          * Retrieve an outbound message
-         * @description Returns any outbound message in the message log, whatever its source and status, as the log lists it.
+         * @description Returns any outbound message in the message log, whatever its source and status, as the log lists it. See [Message log and exports](/docs/api/messages#retrieve-an-outbound-message).
          *
          *     Requires API-key scope: `messages:read`.
          */
@@ -702,28 +710,16 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List suppressed email addresses
-         * @description Lists the email addresses this workspace blocks, newest first, whether or not a contact still exists for each. Filter by `email` to check one address exactly (normalised as stored), by `query` to match any part of the address, by `reason`, or by `createdAfter` and `createdBefore` (half-open) to keep another system in step with the blocks made since a time.
-         *
-         *     What each reason blocks:
-         *
-         *     | Reason | Marketing email | Transactional email | Sister workspaces | Deletable |
-         *     | --- | --- | --- | --- | --- |
-         *     | `manual`, `imported` | Blocked | Sent | No | Yes |
-         *     | `unsubscribed` | Blocked | Sent | No | No: lifted when the person resubscribes |
-         *     | `complained` | Blocked | Sent | Marketing blocked | No |
-         *     | `bounced` | Blocked | Blocked | All email blocked | No |
-         *     | `complained_transactional` | Blocked | Blocked | All email blocked | No |
-         *
-         *     Sister workspaces are those with the same owner or partner. The list holds only this workspace's own blocks: an address blocked by a sister workspace's bounce is not listed here, yet every send to it is skipped. For the effective answer for one contact, read its `emailSuppression` (reason `other_workspace` for such a block).
+         * List suppressed email addresses or phones
+         * @description Lists the email addresses this workspace blocks, newest first, or with `channel=sms` the phones it blocks from SMS. See [Contacts](/docs/api/contacts#list-suppressed-email-addresses-or-phones).
          *
          *     Requires API-key scope: `suppressions:read`.
          */
         get: operations["listSuppressions"];
         put?: never;
         /**
-         * Add suppressed email addresses
-         * @description Blocks email addresses: up to 10,000 per request, with reason `imported`, for example opt-outs carried over from another platform. An agent key cannot hold `suppressions:write`. Addresses are trimmed and lowercased; one already blocked keeps its reason, and an entry that is not an address is listed in `invalid` rather than refusing the request. Nothing is sent to anyone.
+         * Add suppressed email addresses or phones
+         * @description Blocks email addresses and phones from SMS, for example opt-outs carried over from another platform. Nothing is sent to anyone. See [Contacts](/docs/api/contacts#add-suppressed-email-addresses-or-phones).
          *
          *     Requires API-key scope: `suppressions:write`.
          */
@@ -744,12 +740,144 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Delete suppressed email addresses
-         * @description Unblocks email addresses, up to 100 per request, one included: a POST, so an address never sits in a URL. A `manual` or `imported` block is removed, with the manual block on any contact holding that address. Bounces, complaints and unsubscribes stay: they also protect sister workspaces and the shared sending reputation, and an unsubscribe lifts only when the person resubscribes. They are listed in `notRemovable` rather than refusing the request. Only this workspace's own blocks are touched, so an address blocked only by a sister workspace is in `notFound`. Consent is unchanged. An agent key cannot hold `suppressions:write`.
+         * Delete suppressed email addresses or phones
+         * @description Unblocks email addresses and phones from SMS that you blocked yourself. Bounces, complaints and unsubscribes stay blocked. See [Contacts](/docs/api/contacts#delete-suppressed-email-addresses-or-phones).
          *
          *     Requires API-key scope: `suppressions:write`.
          */
         post: operations["deleteSuppressions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sms-connections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List SMS connections
+         * @description The workspace's own Twilio, Infobip and Termii accounts it sends SMS through, with whether each is blocked (`credentials_refused` or `insufficient_funds`). Credentials are never returned; the callback URLs are returned to admins only.
+         *
+         *     Requires API-key scope: `sms:read`.
+         */
+        get: operations["listSmsConnections"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sms-connections/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Retrieve an SMS connection
+         * @description One connection, with the provider balance (read at most every 5 minutes) and, for Termii, whether a delivery report has arrived.
+         *
+         *     Requires API-key scope: `sms:read`.
+         */
+        get: operations["getSmsConnection"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sms-senders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List SMS senders
+         * @description Lists the numbers, short codes, Messaging Services and sender IDs a message can name in `senderId`. See [Sending setup and partner workspaces](/docs/api/sending-setup-and-partners#list-sms-senders).
+         *
+         *     Requires API-key scope: `sms:read`.
+         */
+        get: operations["listSmsSenders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sms-senders/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Retrieve an SMS sender
+         * @description One sender, with whether it can send and whether it acts on STOP. See [Sending setup and partner workspaces](/docs/api/sending-setup-and-partners#retrieve-an-sms-sender).
+         *
+         *     Requires API-key scope: `sms:read`.
+         */
+        get: operations["getSmsSender"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sms-sender-groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List SMS sender groups
+         * @description Groups a message names in `senderId` like a sender: each recipient gets the member for their phone's country, else the fallback member, else the message is skipped (`no_sender_for_country`). See [Sending setup and partner workspaces](/docs/api/sending-setup-and-partners#list-sms-sender-groups).
+         *
+         *     Requires API-key scope: `sms:read`.
+         */
+        get: operations["listSmsSenderGroups"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sms-sender-groups/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Retrieve an SMS sender group
+         * @description One sender group: its members, the countries each serves, and its fallback member. See [Sending setup and partner workspaces](/docs/api/sending-setup-and-partners#retrieve-an-sms-sender-group).
+         *
+         *     Requires API-key scope: `sms:read`.
+         */
+        get: operations["getSmsSenderGroup"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -765,7 +893,7 @@ export interface paths {
         };
         /**
          * Retrieve the current API key
-         * @description Returns the calling API key and the workspace it acts in. Any valid key, whatever its scopes. Use it as a connection test; a revoked, expired or unknown key is 401. A partner key with `Kirora-Workspace` names that tenant as `workspace`.
+         * @description Returns the calling API key and the workspace it acts in, which makes it a handy connection test. See [Authentication](/docs/api/reference/authentication#retrieve-the-current-api-key).
          */
         get: operations["getMe"];
         put?: never;
@@ -785,7 +913,7 @@ export interface paths {
         };
         /**
          * List your tenant workspaces
-         * @description Lists your tenant workspaces, newest first. Partner keys only. Results are cursor-paginated: pass `meta.pagination.nextCursor` back as `cursor` until it comes back `null`.
+         * @description Lists your tenant workspaces, newest first. Partner keys only. Results are cursor-paginated: pass `meta.pagination.nextCursor` back as `cursor` until it comes back `null`. See [Sending setup and partner workspaces](/docs/api/sending-setup-and-partners#list-your-tenant-workspaces).
          *
          *     Requires API-key scope: `workspaces:manage`.
          */
@@ -793,7 +921,7 @@ export interface paths {
         put?: never;
         /**
          * Create a tenant workspace
-         * @description Creates a child workspace for one tenant of your product, identified by your own `externalId`, so you never need to store ours. Partner keys only. From then on, any `/v1` call with the header `Kirora-Workspace: <externalId>` acts in that workspace with your key: load its contacts, verify its sending domain, send. The workspace has no members and bills to your account. A repeated `externalId` is 409 `ALREADY_EXISTS`. While your own workspace is being deleted this is 403 `WORKSPACE_DELETION_PENDING`; cancel the deletion to create workspaces again.
+         * @description Creates a child workspace for one tenant of your product, identified by your own `externalId`. Partner keys only. See [Sending setup and partner workspaces](/docs/api/sending-setup-and-partners#create-a-tenant-workspace).
          *
          *     Requires API-key scope: `workspaces:manage`.
          */
@@ -813,7 +941,7 @@ export interface paths {
         };
         /**
          * Retrieve a tenant workspace
-         * @description Returns a tenant workspace, looked up by your `externalId`. Partner keys only. A workspace another partner owns is 404, the same as one that does not exist.
+         * @description Returns a tenant workspace, looked up by your `externalId`. Partner keys only. A workspace another partner owns is 404, the same as one that does not exist. See [Sending setup and partner workspaces](/docs/api/sending-setup-and-partners#retrieve-a-tenant-workspace).
          *
          *     Requires API-key scope: `workspaces:manage`.
          */
@@ -822,7 +950,7 @@ export interface paths {
         post?: never;
         /**
          * Delete a tenant workspace
-         * @description Deletes a tenant workspace after a grace period. Partner keys only. Sending stops at once (403 `WORKSPACE_DELETION_PENDING`, queued messages skipped) and the status becomes `deleting`. At `deletesAt`, after the grace period, the workspace and everything in it (contacts, history, files, sending domains) is deleted for good. Cancel before then with `POST /v1/workspaces/{externalId}/cancel-deletion`. Asking twice keeps the first time. Unlike other deletes, this answers 200 with the workspace rather than 204: the deletion is deferred and can be cancelled, so the body shows `status: "deleting"` and the `deletesAt` to tell your customer.
+         * @description Deletes a tenant workspace and everything in it after a grace period, which you can cancel before then. Partner keys only. See [Sending setup and partner workspaces](/docs/api/sending-setup-and-partners#delete-a-tenant-workspace).
          *
          *     Requires API-key scope: `workspaces:manage`.
          */
@@ -831,7 +959,7 @@ export interface paths {
         head?: never;
         /**
          * Update a tenant workspace
-         * @description Changes a tenant workspace's name, country or timezone; a field left out is unchanged. Partner keys only. The timezone decides local-time sends and report days.
+         * @description Changes a tenant workspace's name, country or timezone; a field left out is unchanged. Partner keys only. The timezone decides local-time sends and report days. See [Sending setup and partner workspaces](/docs/api/sending-setup-and-partners#update-a-tenant-workspace).
          *
          *     Requires API-key scope: `workspaces:manage`.
          */
@@ -849,7 +977,7 @@ export interface paths {
         put?: never;
         /**
          * Suspend a tenant workspace
-         * @description Suspends a tenant workspace, stopping every send in it without touching your other tenants. Partner keys only. Sends, schedules, journey activations and transactional or push messages are refused with 403 `WORKSPACE_SUSPENDED`, and messages already queued are skipped rather than held, so resuming releases no backlog. Reading, editing and embed sessions keep working. Suspending twice keeps the first `suspendedAt`.
+         * @description Suspends a tenant workspace, stopping every send in it without touching your other tenants. Partner keys only. See [Sending setup and partner workspaces](/docs/api/sending-setup-and-partners#suspend-a-tenant-workspace).
          *
          *     Requires API-key scope: `workspaces:manage`.
          */
@@ -871,7 +999,7 @@ export interface paths {
         put?: never;
         /**
          * Resume a tenant workspace
-         * @description Resumes a suspended tenant workspace, lifting the suspension. Partner keys only. Messages skipped while suspended are not sent again; send or schedule anew.
+         * @description Resumes a suspended tenant workspace, lifting the suspension. Partner keys only. Messages skipped while suspended are not sent again; send or schedule anew. See [Sending setup and partner workspaces](/docs/api/sending-setup-and-partners#resume-a-tenant-workspace).
          *
          *     Requires API-key scope: `workspaces:manage`.
          */
@@ -893,7 +1021,7 @@ export interface paths {
         put?: never;
         /**
          * Cancel a tenant workspace's deletion
-         * @description Cancels a tenant workspace's pending deletion, keeping the workspace. Partner keys only. New sends work again; messages skipped while it was being deleted are not sent.
+         * @description Cancels a tenant workspace's pending deletion, keeping the workspace. Partner keys only. New sends work again; messages skipped while it was being deleted are not sent. See [Sending setup and partner workspaces](/docs/api/sending-setup-and-partners#cancel-a-tenant-workspaces-deletion).
          *
          *     Requires API-key scope: `workspaces:manage`.
          */
@@ -915,7 +1043,7 @@ export interface paths {
         put?: never;
         /**
          * Create an embed session
-         * @description Creates an embed session for one tenant. Partner keys only, from your server, with `Kirora-Workspace` naming the tenant. Returns a token the embedded segment and email builders send as `Authorization: Bearer es_…` for 15 minutes; the SDK asks your server for a new one before it expires. The key must have `allowedOrigins`, and a session is refused with 403 `EMBED_ORIGIN_NOT_ALLOWED` from any other origin. A session lets the chosen builders read what they need, render previews, count audiences, upload images and, when `testSendTo` lists addresses, send test emails to those addresses only. It never saves, publishes or sends anything else; your server saves what the builders return. It sees masked attributes as a member does, and attribute values and event property samples only with `includeAttributeValues`. Revoking the key ends every session it minted. Use a new `Idempotency-Key` for each session: a repeat with the same key within 24 hours returns the first session again, whose token may have expired.
+         * @description Creates a short-lived token that lets the embedded segment and email builders act for one tenant. Partner keys only. See [Sending setup and partner workspaces](/docs/api/sending-setup-and-partners#create-an-embed-session).
          *
          *     Requires API-key scope: `embed:write`.
          */
@@ -970,9 +1098,9 @@ export interface webhooks {
                      *         "contact": {
                      *           "id": "0192f3a1-7c2e-7d4b-9a10-3e5f6a7b8c9d",
                      *           "externalId": "customer-4821",
-                     *           "email": "amaka@example.com",
-                     *           "firstName": "Amaka",
-                     *           "lastName": "Obi",
+                     *           "email": "olivia@example.com",
+                     *           "firstName": "Olivia",
+                     *           "lastName": "Bennett",
                      *           "phone": "+447700900123",
                      *           "timezone": "Europe/London",
                      *           "country": "GB",
@@ -997,7 +1125,21 @@ export interface webhooks {
                      *             "daysSinceLastPurchase": 52,
                      *             "overdueRatio": 1.73,
                      *             "cycleStatus": "overdue",
-                     *             "reason": "Usually buys every 30 days; it's been 52."
+                     *             "reason": "Usually transacts every 30 days; it's been 52."
+                     *           },
+                     *           "predictedValue": {
+                     *             "status": "predicted",
+                     *             "horizonDays": 365,
+                     *             "transactions": 4.2,
+                     *             "probabilityActive": 0.61,
+                     *             "spend": {
+                     *               "currency": "USD",
+                     *               "value": 289
+                     *             },
+                     *             "lifetimeValue": {
+                     *               "currency": "USD",
+                     *               "value": 702
+                     *             }
                      *           },
                      *           "dates": {
                      *             "birthday": "1992-03-14"
@@ -1009,7 +1151,8 @@ export interface webhooks {
                      *           },
                      *           "consent": {
                      *             "email": true,
-                     *             "push": false
+                     *             "push": false,
+                     *             "sms": false
                      *           },
                      *           "createdAt": "2026-09-12T08:15:00.000Z",
                      *           "updatedAt": "2026-10-01T09:30:00.000Z"
@@ -1094,9 +1237,9 @@ export interface webhooks {
                      *         "contact": {
                      *           "id": "0192f3a1-7c2e-7d4b-9a10-3e5f6a7b8c9d",
                      *           "externalId": "customer-4821",
-                     *           "email": "amaka@example.com",
-                     *           "firstName": "Amaka",
-                     *           "lastName": "Obi",
+                     *           "email": "olivia@example.com",
+                     *           "firstName": "Olivia",
+                     *           "lastName": "Bennett",
                      *           "phone": "+447700900123",
                      *           "timezone": "Europe/London",
                      *           "country": "GB",
@@ -1121,7 +1264,21 @@ export interface webhooks {
                      *             "daysSinceLastPurchase": 52,
                      *             "overdueRatio": 1.73,
                      *             "cycleStatus": "overdue",
-                     *             "reason": "Usually buys every 30 days; it's been 52."
+                     *             "reason": "Usually transacts every 30 days; it's been 52."
+                     *           },
+                     *           "predictedValue": {
+                     *             "status": "predicted",
+                     *             "horizonDays": 365,
+                     *             "transactions": 4.2,
+                     *             "probabilityActive": 0.61,
+                     *             "spend": {
+                     *               "currency": "USD",
+                     *               "value": 289
+                     *             },
+                     *             "lifetimeValue": {
+                     *               "currency": "USD",
+                     *               "value": 702
+                     *             }
                      *           },
                      *           "dates": {
                      *             "birthday": "1992-03-14"
@@ -1133,7 +1290,8 @@ export interface webhooks {
                      *           },
                      *           "consent": {
                      *             "email": false,
-                     *             "push": false
+                     *             "push": false,
+                     *             "sms": false
                      *           },
                      *           "createdAt": "2026-09-12T08:15:00.000Z",
                      *           "updatedAt": "2026-10-01T09:30:00.000Z"
@@ -1227,9 +1385,9 @@ export interface webhooks {
                      *         "contact": {
                      *           "id": "0192f3a1-7c2e-7d4b-9a10-3e5f6a7b8c9d",
                      *           "externalId": "customer-4821",
-                     *           "email": "amaka@example.com",
-                     *           "firstName": "Amaka",
-                     *           "lastName": "Obi",
+                     *           "email": "olivia@example.com",
+                     *           "firstName": "Olivia",
+                     *           "lastName": "Bennett",
                      *           "phone": "+447700900123",
                      *           "timezone": "Europe/London",
                      *           "country": "GB",
@@ -1254,7 +1412,21 @@ export interface webhooks {
                      *             "daysSinceLastPurchase": 52,
                      *             "overdueRatio": 1.73,
                      *             "cycleStatus": "overdue",
-                     *             "reason": "Usually buys every 30 days; it's been 52."
+                     *             "reason": "Usually transacts every 30 days; it's been 52."
+                     *           },
+                     *           "predictedValue": {
+                     *             "status": "predicted",
+                     *             "horizonDays": 365,
+                     *             "transactions": 4.2,
+                     *             "probabilityActive": 0.61,
+                     *             "spend": {
+                     *               "currency": "USD",
+                     *               "value": 289
+                     *             },
+                     *             "lifetimeValue": {
+                     *               "currency": "USD",
+                     *               "value": 702
+                     *             }
                      *           },
                      *           "dates": {
                      *             "birthday": "1992-03-14"
@@ -1266,7 +1438,8 @@ export interface webhooks {
                      *           },
                      *           "consent": {
                      *             "email": true,
-                     *             "push": false
+                     *             "push": false,
+                     *             "sms": false
                      *           },
                      *           "createdAt": "2026-09-12T08:15:00.000Z",
                      *           "updatedAt": "2026-10-01T09:30:00.000Z"
@@ -1297,7 +1470,7 @@ export interface webhooks {
                             topicId: string | null;
                             granted: boolean;
                             /** @enum {string} */
-                            source: "dashboard" | "api" | "import" | "form" | "unsubscribe" | "system" | "sdk";
+                            source: "dashboard" | "api" | "import" | "form" | "unsubscribe" | "system" | "sdk" | "keyword";
                         };
                     };
                 };
@@ -1364,9 +1537,9 @@ export interface webhooks {
                      *         "contact": {
                      *           "id": "0192f3a1-7c2e-7d4b-9a10-3e5f6a7b8c9d",
                      *           "externalId": "customer-4821",
-                     *           "email": "amaka@example.com",
-                     *           "firstName": "Amaka",
-                     *           "lastName": "Obi",
+                     *           "email": "olivia@example.com",
+                     *           "firstName": "Olivia",
+                     *           "lastName": "Bennett",
                      *           "phone": "+447700900123",
                      *           "timezone": "Europe/London",
                      *           "country": "GB",
@@ -1391,7 +1564,21 @@ export interface webhooks {
                      *             "daysSinceLastPurchase": 52,
                      *             "overdueRatio": 1.73,
                      *             "cycleStatus": "overdue",
-                     *             "reason": "Usually buys every 30 days; it's been 52."
+                     *             "reason": "Usually transacts every 30 days; it's been 52."
+                     *           },
+                     *           "predictedValue": {
+                     *             "status": "predicted",
+                     *             "horizonDays": 365,
+                     *             "transactions": 4.2,
+                     *             "probabilityActive": 0.61,
+                     *             "spend": {
+                     *               "currency": "USD",
+                     *               "value": 289
+                     *             },
+                     *             "lifetimeValue": {
+                     *               "currency": "USD",
+                     *               "value": 702
+                     *             }
                      *           },
                      *           "dates": {
                      *             "birthday": "1992-03-14"
@@ -1403,7 +1590,8 @@ export interface webhooks {
                      *           },
                      *           "consent": {
                      *             "email": true,
-                     *             "push": false
+                     *             "push": false,
+                     *             "sms": false
                      *           },
                      *           "createdAt": "2026-09-12T08:15:00.000Z",
                      *           "updatedAt": "2026-10-01T09:30:00.000Z"
@@ -1650,9 +1838,9 @@ export interface webhooks {
                      *         "contact": {
                      *           "id": "0192f3a1-7c2e-7d4b-9a10-3e5f6a7b8c9d",
                      *           "externalId": "customer-4821",
-                     *           "email": "amaka@example.com",
-                     *           "firstName": "Amaka",
-                     *           "lastName": "Obi",
+                     *           "email": "olivia@example.com",
+                     *           "firstName": "Olivia",
+                     *           "lastName": "Bennett",
                      *           "phone": "+447700900123",
                      *           "timezone": "Europe/London",
                      *           "country": "GB",
@@ -1677,7 +1865,21 @@ export interface webhooks {
                      *             "daysSinceLastPurchase": 52,
                      *             "overdueRatio": 1.73,
                      *             "cycleStatus": "overdue",
-                     *             "reason": "Usually buys every 30 days; it's been 52."
+                     *             "reason": "Usually transacts every 30 days; it's been 52."
+                     *           },
+                     *           "predictedValue": {
+                     *             "status": "predicted",
+                     *             "horizonDays": 365,
+                     *             "transactions": 4.2,
+                     *             "probabilityActive": 0.61,
+                     *             "spend": {
+                     *               "currency": "USD",
+                     *               "value": 289
+                     *             },
+                     *             "lifetimeValue": {
+                     *               "currency": "USD",
+                     *               "value": 702
+                     *             }
                      *           },
                      *           "dates": {
                      *             "birthday": "1992-03-14"
@@ -1689,7 +1891,8 @@ export interface webhooks {
                      *           },
                      *           "consent": {
                      *             "email": true,
-                     *             "push": false
+                     *             "push": false,
+                     *             "sms": false
                      *           },
                      *           "createdAt": "2026-09-12T08:15:00.000Z",
                      *           "updatedAt": "2026-10-01T09:30:00.000Z"
@@ -1793,14 +1996,15 @@ export interface webhooks {
                      *           "journey": null,
                      *           "template": null,
                      *           "copy": null,
+                     *           "language": null,
                      *           "contact": {
                      *             "id": "0192f3a1-7c2e-7d4b-9a10-3e5f6a7b8c9d",
                      *             "externalId": "customer-4821",
-                     *             "email": "amaka@example.com",
-                     *             "firstName": "Amaka",
-                     *             "lastName": "Obi"
+                     *             "email": "olivia@example.com",
+                     *             "firstName": "Olivia",
+                     *             "lastName": "Bennett"
                      *           },
-                     *           "recipientEmail": "amaka@example.com",
+                     *           "recipientEmail": "olivia@example.com",
                      *           "simulated": false,
                      *           "correlationId": null,
                      *           "sendAt": null,
@@ -1812,6 +2016,8 @@ export interface webhooks {
                      *           "clickedByMachine": false,
                      *           "complainedAt": null,
                      *           "bounce": null,
+                     *           "openTracked": true,
+                     *           "clickTracked": true,
                      *           "failure": null,
                      *           "skip": null,
                      *           "createdAt": "2026-10-01T09:30:58.000Z"
@@ -1907,14 +2113,15 @@ export interface webhooks {
                      *           "journey": null,
                      *           "template": null,
                      *           "copy": null,
+                     *           "language": null,
                      *           "contact": {
                      *             "id": "0192f3a1-7c2e-7d4b-9a10-3e5f6a7b8c9d",
                      *             "externalId": "customer-4821",
-                     *             "email": "amaka@example.com",
-                     *             "firstName": "Amaka",
-                     *             "lastName": "Obi"
+                     *             "email": "olivia@example.com",
+                     *             "firstName": "Olivia",
+                     *             "lastName": "Bennett"
                      *           },
-                     *           "recipientEmail": "amaka@example.com",
+                     *           "recipientEmail": "olivia@example.com",
                      *           "simulated": false,
                      *           "correlationId": null,
                      *           "sendAt": null,
@@ -1930,6 +2137,8 @@ export interface webhooks {
                      *             "type": "mailbox_not_found",
                      *             "detail": "smtp; 550 5.1.1 user unknown"
                      *           },
+                     *           "openTracked": true,
+                     *           "clickTracked": true,
                      *           "failure": null,
                      *           "skip": null,
                      *           "createdAt": "2026-10-01T09:30:58.000Z"
@@ -2025,14 +2234,15 @@ export interface webhooks {
                      *           "journey": null,
                      *           "template": null,
                      *           "copy": null,
+                     *           "language": null,
                      *           "contact": {
                      *             "id": "0192f3a1-7c2e-7d4b-9a10-3e5f6a7b8c9d",
                      *             "externalId": "customer-4821",
-                     *             "email": "amaka@example.com",
-                     *             "firstName": "Amaka",
-                     *             "lastName": "Obi"
+                     *             "email": "olivia@example.com",
+                     *             "firstName": "Olivia",
+                     *             "lastName": "Bennett"
                      *           },
-                     *           "recipientEmail": "amaka@example.com",
+                     *           "recipientEmail": "olivia@example.com",
                      *           "simulated": false,
                      *           "correlationId": null,
                      *           "sendAt": null,
@@ -2044,6 +2254,8 @@ export interface webhooks {
                      *           "clickedByMachine": false,
                      *           "complainedAt": "2026-10-01T11:40:00.000Z",
                      *           "bounce": null,
+                     *           "openTracked": true,
+                     *           "clickTracked": true,
                      *           "failure": null,
                      *           "skip": null,
                      *           "createdAt": "2026-10-01T09:30:58.000Z"
@@ -2139,14 +2351,15 @@ export interface webhooks {
                      *           "journey": null,
                      *           "template": null,
                      *           "copy": null,
+                     *           "language": null,
                      *           "contact": {
                      *             "id": "0192f3a1-7c2e-7d4b-9a10-3e5f6a7b8c9d",
                      *             "externalId": "customer-4821",
-                     *             "email": "amaka@example.com",
-                     *             "firstName": "Amaka",
-                     *             "lastName": "Obi"
+                     *             "email": "olivia@example.com",
+                     *             "firstName": "Olivia",
+                     *             "lastName": "Bennett"
                      *           },
-                     *           "recipientEmail": "amaka@example.com",
+                     *           "recipientEmail": "olivia@example.com",
                      *           "simulated": false,
                      *           "correlationId": null,
                      *           "sendAt": null,
@@ -2158,6 +2371,8 @@ export interface webhooks {
                      *           "clickedByMachine": false,
                      *           "complainedAt": null,
                      *           "bounce": null,
+                     *           "openTracked": true,
+                     *           "clickTracked": true,
                      *           "failure": null,
                      *           "skip": null,
                      *           "createdAt": "2026-10-01T09:30:58.000Z"
@@ -2251,14 +2466,15 @@ export interface webhooks {
                      *           "journey": null,
                      *           "template": null,
                      *           "copy": null,
+                     *           "language": null,
                      *           "contact": {
                      *             "id": "0192f3a1-7c2e-7d4b-9a10-3e5f6a7b8c9d",
                      *             "externalId": "customer-4821",
-                     *             "email": "amaka@example.com",
-                     *             "firstName": "Amaka",
-                     *             "lastName": "Obi"
+                     *             "email": "olivia@example.com",
+                     *             "firstName": "Olivia",
+                     *             "lastName": "Bennett"
                      *           },
-                     *           "recipientEmail": "amaka@example.com",
+                     *           "recipientEmail": "olivia@example.com",
                      *           "simulated": false,
                      *           "correlationId": null,
                      *           "sendAt": null,
@@ -2270,6 +2486,8 @@ export interface webhooks {
                      *           "clickedByMachine": false,
                      *           "complainedAt": null,
                      *           "bounce": null,
+                     *           "openTracked": true,
+                     *           "clickTracked": true,
                      *           "failure": null,
                      *           "skip": null,
                      *           "createdAt": "2026-10-01T09:30:58.000Z"
@@ -2294,6 +2512,133 @@ export interface webhooks {
                         data: {
                             message: components["schemas"]["OutboundMessage"];
                             url: string | null;
+                        };
+                    };
+                };
+            };
+            responses: {
+                /** @description Any 2xx acknowledges the delivery; anything else is retried. */
+                "2XX": {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "message.replied": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * message.replied
+         * @description The contact replied to an SMS, within 72 hours of it, from the phone it went to. Keywords (STOP, START, HELP and their kin) are not replies; STOP and START change SMS consent. `text` is the reply as received; Kirora keeps it no longer than this delivery and its retries, so route it to your own tool. `message` is the SMS it answers, with its campaign or journey. Reconcile with `GET /v1/messages/{id}`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description One `sha256=` HMAC per signing secret, comma-separated: of `{timestamp}.{body}`. */
+                    "X-Webhook-Signature": string;
+                    /** @description Unix seconds the delivery was signed at; refuse one outside your tolerance. */
+                    "X-Webhook-Timestamp": string;
+                    /** @description The event type, as `eventType` in the body. */
+                    "X-Webhook-Event": string;
+                    /** @description The event id, as `eventId` in the body; the same on every retry. */
+                    "X-Webhook-Event-Id": string;
+                    /** @description Which attempt this is, starting at 1. */
+                    "X-Webhook-Attempt": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    /**
+                     * @example {
+                     *       "eventId": "01a0f2cf-4444-7555-8666-777788889999",
+                     *       "eventType": "message.replied",
+                     *       "occurredAt": "2026-10-01T09:31:04.000Z",
+                     *       "data": {
+                     *         "message": {
+                     *           "id": "0192f3b0-1a2b-7c3d-8e4f-5a6b7c8d9e0f",
+                     *           "messageType": "marketing",
+                     *           "channel": "sms",
+                     *           "status": "delivered",
+                     *           "campaign": {
+                     *             "id": "0192f3d3-5e6f-7071-8c83-9e0f1a2b3c4d",
+                     *             "name": "October newsletter"
+                     *           },
+                     *           "journey": null,
+                     *           "template": null,
+                     *           "copy": null,
+                     *           "language": null,
+                     *           "contact": {
+                     *             "id": "0192f3a1-7c2e-7d4b-9a10-3e5f6a7b8c9d",
+                     *             "externalId": "customer-4821",
+                     *             "email": "olivia@example.com",
+                     *             "firstName": "Olivia",
+                     *             "lastName": "Bennett"
+                     *           },
+                     *           "recipientEmail": "olivia@example.com",
+                     *           "simulated": false,
+                     *           "correlationId": null,
+                     *           "sendAt": null,
+                     *           "sentAt": "2026-10-01T09:31:00.000Z",
+                     *           "deliveredAt": "2026-10-01T09:31:04.000Z",
+                     *           "openedAt": null,
+                     *           "openedByMachine": false,
+                     *           "clickedAt": null,
+                     *           "clickedByMachine": false,
+                     *           "complainedAt": null,
+                     *           "bounce": null,
+                     *           "openTracked": true,
+                     *           "clickTracked": true,
+                     *           "failure": null,
+                     *           "skip": null,
+                     *           "createdAt": "2026-10-01T09:30:58.000Z"
+                     *         },
+                     *         "text": "Can I change my delivery time?",
+                     *         "fromPhone": "+2348031234567",
+                     *         "senderId": "019a8f2e-7c41-7b3d-9e52-4f1a6c8d2b90"
+                     *       }
+                     *     }
+                     */
+                    "application/json": {
+                        /**
+                         * Format: uuid
+                         * @description Stable across retries of the same event: deduplicate on it.
+                         */
+                        eventId: string;
+                        /** @constant */
+                        eventType: "message.replied";
+                        /**
+                         * Format: date-time
+                         * @description When Kirora queued the event, which can be after the time in its data (a provider's delivery report, say).
+                         */
+                        occurredAt: string;
+                        data: {
+                            message: components["schemas"]["OutboundMessage"];
+                            /** @description The reply as received. */
+                            text: string;
+                            /** @description The phone that replied, in E.164. */
+                            fromPhone: string;
+                            /**
+                             * Format: uuid
+                             * @description The SMS sender the reply was sent to.
+                             */
+                            senderId: string;
                         };
                     };
                 };
@@ -2365,14 +2710,15 @@ export interface webhooks {
                      *           "journey": null,
                      *           "template": null,
                      *           "copy": null,
+                     *           "language": null,
                      *           "contact": {
                      *             "id": "0192f3a1-7c2e-7d4b-9a10-3e5f6a7b8c9d",
                      *             "externalId": "customer-4821",
-                     *             "email": "amaka@example.com",
-                     *             "firstName": "Amaka",
-                     *             "lastName": "Obi"
+                     *             "email": "olivia@example.com",
+                     *             "firstName": "Olivia",
+                     *             "lastName": "Bennett"
                      *           },
-                     *           "recipientEmail": "amaka@example.com",
+                     *           "recipientEmail": "olivia@example.com",
                      *           "simulated": false,
                      *           "correlationId": null,
                      *           "sendAt": null,
@@ -2384,6 +2730,8 @@ export interface webhooks {
                      *           "clickedByMachine": false,
                      *           "complainedAt": null,
                      *           "bounce": null,
+                     *           "openTracked": true,
+                     *           "clickTracked": true,
                      *           "failure": {
                      *             "occurredAt": "2026-10-01T09:45:00.000Z",
                      *             "reason": "not_sent"
@@ -2480,12 +2828,13 @@ export interface webhooks {
                      *           "journey": null,
                      *           "template": null,
                      *           "copy": null,
+                     *           "language": null,
                      *           "contact": {
                      *             "id": "0192f3a1-7c2e-7d4b-9a10-3e5f6a7b8c9d",
                      *             "externalId": "customer-4821",
-                     *             "email": "amaka@example.com",
-                     *             "firstName": "Amaka",
-                     *             "lastName": "Obi"
+                     *             "email": "olivia@example.com",
+                     *             "firstName": "Olivia",
+                     *             "lastName": "Bennett"
                      *           },
                      *           "recipientEmail": null,
                      *           "simulated": false,
@@ -2499,6 +2848,8 @@ export interface webhooks {
                      *           "clickedByMachine": false,
                      *           "complainedAt": null,
                      *           "bounce": null,
+                     *           "openTracked": true,
+                     *           "clickTracked": true,
                      *           "failure": null,
                      *           "skip": {
                      *             "occurredAt": "2026-10-01T09:31:00.000Z",
@@ -2596,14 +2947,15 @@ export interface webhooks {
                      *           "journey": null,
                      *           "template": null,
                      *           "copy": null,
+                     *           "language": null,
                      *           "contact": {
                      *             "id": "0192f3a1-7c2e-7d4b-9a10-3e5f6a7b8c9d",
                      *             "externalId": "customer-4821",
-                     *             "email": "amaka@example.com",
-                     *             "firstName": "Amaka",
-                     *             "lastName": "Obi"
+                     *             "email": "olivia@example.com",
+                     *             "firstName": "Olivia",
+                     *             "lastName": "Bennett"
                      *           },
-                     *           "recipientEmail": "amaka@example.com",
+                     *           "recipientEmail": "olivia@example.com",
                      *           "simulated": false,
                      *           "correlationId": null,
                      *           "sendAt": null,
@@ -2615,6 +2967,8 @@ export interface webhooks {
                      *           "clickedByMachine": false,
                      *           "complainedAt": null,
                      *           "bounce": null,
+                     *           "openTracked": true,
+                     *           "clickTracked": true,
                      *           "failure": null,
                      *           "skip": null,
                      *           "createdAt": "2026-10-01T09:30:58.000Z"
@@ -2852,11 +3206,11 @@ export interface components {
             /** @description `attributes.<key>`, e.g. `attributes.plan`. */
             field: string;
             /**
-             * @description How to compare. Text comparisons (`equals`, `notEquals`, `contains`, `notContains`, `startsWith`, `in`) ignore case and accents ("jose" matches "José"). `notEquals` and `notContains` also match contacts without the value. Date operators (`before`, `after`, `withinLastDays`, `moreThanDaysAgo`) compare as dates and times in UTC: a stored ISO-8601 date is the start of that day, `before` means earlier than the given day and `after` later than it, and a value that is not an ISO-8601 date or date and time never matches. `inNextDays` is a date from today to that many days ahead. `anniversaryInNextDays` (0 = today) and `anniversaryThisMonth` ignore the year, so they suit birthdays, and also read a yearless `--MM-DD`; a 29 February counts on 28 February in other years. Days are UTC days; these three are for attributes and dates, not contact fields.
+             * @description How to compare the contact's value.
              * @enum {string}
              */
             operator: "equals" | "notEquals" | "contains" | "notContains" | "startsWith" | "exists" | "notExists" | "before" | "after" | "gt" | "gte" | "lt" | "lte" | "in" | "withinLastDays" | "moreThanDaysAgo" | "inNextDays" | "anniversaryInNextDays" | "anniversaryThisMonth";
-            /** @description What to compare with, always as text: `"pro"`, `"3"`, `"true"`. Equality compares the stored value as text, so a stored 5 matches `"5"`. An ISO date for `before` and `after`; a number for `gt`, `gte`, `lt` and `lte`; a whole number of days (1 to 3650) for `withinLastDays`, `moreThanDaysAgo` and `inNextDays`, and 0 to 365 for `anniversaryInNextDays`. Omit for `in`, `exists`, `notExists` and `anniversaryThisMonth`. */
+            /** @description What to compare with, always as text: `"pro"`, `"3"`, `"true"`. */
             value?: string;
             /** @description For `in` only: up to 100 values, each as text, any of which matches. */
             values?: string[];
@@ -2866,22 +3220,16 @@ export interface components {
             /** @constant */
             type: "contact";
             /**
-             * @description The contact column to test. Each takes these operators, and is refused with others: `email`: equals, notEquals, contains, startsWith, exists, notExists, in; `firstName`: equals, notEquals, contains, startsWith, exists, notExists, in; `lastName`: equals, notEquals, contains, startsWith, exists, notExists, in; `phone`: equals, notEquals, contains, startsWith, exists, notExists, in; `timezone`: equals, notEquals, contains, startsWith, exists, notExists, in; `externalId`: equals, notEquals, contains, startsWith, exists, notExists, in; `consent.email`: equals; `consent.push`: equals; `country`: equals, notEquals, in, exists, notExists; `locale`: equals, notEquals, startsWith, in, exists, notExists; `createdAt`: before, after, withinLastDays, moreThanDaysAgo; `rfmGroup`: equals, notEquals, in, exists, notExists; `rfmRecency`: equals, notEquals, in, exists, notExists, gt, gte, lt, lte; `rfmFrequency`: equals, notEquals, in, exists, notExists, gt, gte, lt, lte; `rfmMonetary`: equals, notEquals, in, exists, notExists, gt, gte, lt, lte; `purchaseCount`: equals, gt, gte, lt, lte; `totalSpent`: equals, gt, gte, lt, lte; `lastPurchasedAt`: before, after, withinLastDays, moreThanDaysAgo, exists, notExists; `daysBetweenPurchases`: gt, gte, lt, lte, exists, notExists; `purchaseOverdueRatio`: gt, gte, lt, lte, exists, notExists; `purchaseCycleStatus`: equals, notEquals, in, exists, notExists. `phone` holds +country numbers: write `equals`, `notEquals` and `in` values with their country code. Consent takes `"true"` or `"false"`.
-             *
-             *     Purchases: `purchaseCount`, `totalSpent` (in the main currency) and `lastPurchasedAt` are a customer's totals of the workspace's purchase event (`purchaseEvent` in workspace settings: an order, a paid invoice, a booking), recomputed daily; the contact's stored `totalSpent` is null when the workspace's purchases carry no amount. In comparisons on `purchaseCount` and `totalSpent` a missing count or spend is 0, so someone who never purchased has 0 purchases and 0 spent.
-             *
-             *     RFM: `rfmGroup` and its scores `rfmRecency`, `rfmFrequency` and `rfmMonetary` (monetary value: how much they spend) come from the same daily pass. A score is a whole number from 1 to 5, written as text (`"5"`; `values` of them for `in`), 5 being the most recent, most frequent or highest spending; any other value is refused with 400. Someone who never purchased has no `rfmGroup` or scores: on those four fields they match only `notExists` and `notEquals`. So `rfmRecency` `notEquals` 5 includes everyone who never purchased; add an `exists` rule on the same field to leave them out (bought, but not recently).
-             *
-             *     Purchase cycle: `daysBetweenPurchases` is a regular buyer's usual (median) days between purchase days; `purchaseOverdueRatio` the days since their last purchase over that (1.5 is half a cycle late), worked out when the rule runs; `purchaseCycleStatus` its label: `overdue` from 1.5×, `lapsed` from 2×, `dormant` from 3×, else `on_track`. Only a contact with 4 or more purchase days and a regular pattern has them: anyone else matches only `notExists` and `notEquals`, and is never called overdue. These three are on plans that include Kiro: elsewhere a rule on them is refused with 403 `PLAN_FEATURE_UNAVAILABLE`.
+             * @description The contact column to test; each takes its own operators.
              * @enum {string}
              */
-            field: "email" | "firstName" | "lastName" | "phone" | "timezone" | "externalId" | "consent.email" | "consent.push" | "country" | "locale" | "createdAt" | "rfmGroup" | "rfmRecency" | "rfmFrequency" | "rfmMonetary" | "purchaseCount" | "totalSpent" | "lastPurchasedAt" | "daysBetweenPurchases" | "purchaseOverdueRatio" | "purchaseCycleStatus";
+            field: "email" | "firstName" | "lastName" | "phone" | "timezone" | "externalId" | "consent.email" | "consent.push" | "consent.sms" | "country" | "locale" | "createdAt" | "recordSource" | "recordSourceId" | "rfmGroup" | "rfmRecency" | "rfmFrequency" | "rfmMonetary" | "purchaseCount" | "totalSpent" | "lastPurchasedAt" | "daysBetweenPurchases" | "purchaseOverdueRatio" | "purchaseCycleStatus";
             /**
-             * @description How to compare. Text comparisons (`equals`, `notEquals`, `contains`, `notContains`, `startsWith`, `in`) ignore case and accents ("jose" matches "José"). `notEquals` and `notContains` also match contacts without the value. Date operators (`before`, `after`, `withinLastDays`, `moreThanDaysAgo`) compare as dates and times in UTC: a stored ISO-8601 date is the start of that day, `before` means earlier than the given day and `after` later than it, and a value that is not an ISO-8601 date or date and time never matches. `inNextDays` is a date from today to that many days ahead. `anniversaryInNextDays` (0 = today) and `anniversaryThisMonth` ignore the year, so they suit birthdays, and also read a yearless `--MM-DD`; a 29 February counts on 28 February in other years. Days are UTC days; these three are for attributes and dates, not contact fields.
+             * @description How to compare the contact's value.
              * @enum {string}
              */
             operator: "equals" | "notEquals" | "contains" | "notContains" | "startsWith" | "exists" | "notExists" | "before" | "after" | "gt" | "gte" | "lt" | "lte" | "in" | "withinLastDays" | "moreThanDaysAgo" | "inNextDays" | "anniversaryInNextDays" | "anniversaryThisMonth";
-            /** @description What to compare with, always as text: `"pro"`, `"3"`, `"true"`. Equality compares the stored value as text, so a stored 5 matches `"5"`. An ISO date for `before` and `after`; a number for `gt`, `gte`, `lt` and `lte`; a whole number of days (1 to 3650) for `withinLastDays`, `moreThanDaysAgo` and `inNextDays`, and 0 to 365 for `anniversaryInNextDays`. Omit for `in`, `exists`, `notExists` and `anniversaryThisMonth`. */
+            /** @description What to compare with, always as text: `"pro"`, `"3"`, `"true"`. */
             value?: string;
             /** @description For `in` only: up to 100 values, each as text, any of which matches. */
             values?: string[];
@@ -2910,11 +3258,11 @@ export interface components {
                 /** @description The event property key. */
                 property: string;
                 /**
-                 * @description `notEquals` also matches an event without the property. `equals` and `notEquals` ignore case and accents in text. The date operators read the property as a date, as attribute conditions do: UTC days, an ISO-8601 date is the start of that day, and a property that is missing or not an ISO-8601 date or date and time never matches. They read the property's own date; `within` limits when the event happened. Membership moves with the calendar: a contact enters when the date comes into range, with no new event, and a journey triggered by entering the segment then starts for them.
+                 * @description How an event property is compared; `notEquals` also matches an event without the property.
                  * @enum {string}
                  */
                 operator: "equals" | "notEquals" | "gt" | "gte" | "lt" | "lte" | "before" | "after" | "withinLastDays" | "moreThanDaysAgo" | "inNextDays";
-                /** @description What to compare with, as text: as for the other operators, an ISO date for `before` and `after`, and a whole number of days, `"1"` to `"3650"`, for `withinLastDays`, `moreThanDaysAgo` and `inNextDays`. */
+                /** @description What to compare with, as text. */
                 value: string;
             }[];
         };
@@ -2923,10 +3271,10 @@ export interface components {
             /** @constant */
             type: "activity";
             /**
-             * @description `notOpened` and `notClicked`: sent, and not opened or clicked. Opens include machine opens (see `openedByMachine`).
+             * @description What the contact did with the message: `notOpened` and `notClicked` mean sent, and not opened or clicked.
              * @enum {string}
              */
-            activity: "sent" | "notSent" | "opened" | "clicked" | "notOpened" | "notClicked" | "bounced";
+            activity: "sent" | "notSent" | "opened" | "clicked" | "notOpened" | "notClicked" | "bounced" | "replied";
             /** @description How many messages had this activity; defaults to at least one. Not with `notSent`. */
             count?: {
                 /**
@@ -2942,7 +3290,7 @@ export interface components {
              * @description Only messages on this channel (opened a push, not an email); any when left out.
              * @enum {string}
              */
-            channel?: "email" | "push";
+            channel?: "email" | "push" | "sms";
             /**
              * Format: uuid
              * @description Only messages of this campaign.
@@ -2955,8 +3303,17 @@ export interface components {
             tagId?: string;
             /** @description Inside a journey only: the message sent by the step with this id in the contact's current enrollment. Matches nobody outside a journey. */
             journeyStepId?: string;
-            /** @description Only activity from the last `within`. For `notOpened` and `notClicked` it is a waiting time instead: only messages sent at least this long ago count, so each has had that long to be opened or clicked. */
+            /** @description Only activity from the last `within`. */
             within?: components["schemas"]["DurationInput"];
+        };
+        VersionComparisonInput: {
+            /**
+             * @description `lt`: older than `version`; `gte`: this version or newer; `equals`: this one.
+             * @enum {string}
+             */
+            operator: "lt" | "gte" | "equals";
+            /** @description Up to four dotted numbers. Trailing zeros do not count: `17` equals `17.0`. */
+            version: string;
         };
         /** Push installation */
         InstallationConditionInput: {
@@ -2977,12 +3334,18 @@ export interface components {
              * @enum {string}
              */
             platform?: "ios" | "android" | "web";
+            /** @description Only devices set to this language, as the device last reported it. */
+            locale?: string;
+            /** @description Only devices whose app version, as last reported, compares so. */
+            appVersion?: components["schemas"]["VersionComparisonInput"];
+            /** @description Only devices whose operating system version, as last reported, compares so (`17.4` for iOS 17.4, `14` for Android 14). Devices that reported none never match. */
+            osVersion?: components["schemas"]["VersionComparisonInput"];
         };
         /** List membership */
         ListConditionInput: {
             /** @constant */
             type: "list";
-            /** @description One list or several: with `member: true` in any of them, with `false` in none of them. Each must be one of the workspace's lists when the rules are saved. */
+            /** @description One list or several: with `member: true` in any of them, with `false` in none of them. */
             listIds: string[];
             /** @description True for in the lists, false for not in them. */
             member: boolean;
@@ -3009,7 +3372,7 @@ export interface components {
              * @description Reads the contact's choice for this channel, which overrides their topic-wide choice. Without it, the rule reads the topic-wide choice, which a contact's `subscribed` shows.
              * @enum {string}
              */
-            channel?: "email" | "push";
+            channel?: "email" | "push" | "sms";
             /** @description True for contacts the topic reaches, false for those it does not. */
             subscribed: boolean;
         };
@@ -3027,6 +3390,11 @@ export interface components {
             /** @description At least one rule or nested group must match. */
             any: ((components["schemas"]["AttributeConditionInput"] | components["schemas"]["ContactFieldConditionInput"] | components["schemas"]["EventConditionInput"] | components["schemas"]["ActivityConditionInput"] | components["schemas"]["InstallationConditionInput"] | components["schemas"]["ListConditionInput"] | components["schemas"]["SegmentConditionInput"] | components["schemas"]["TopicConditionInput"]) | components["schemas"]["SegmentRuleGroupInput"])[];
         };
+        ContactDatesInput: {
+            [key: string]: string | null;
+        };
+        /** @enum {string} */
+        ChannelInput: "email" | "push" | "sms";
         ContactIdentifierInput: {
             /**
              * Format: uuid
@@ -3045,7 +3413,7 @@ export interface components {
         EmailBlockStyleInput: {
             /** @description Fill behind the block. */
             backgroundColor?: string | ("accent" | "canvas" | "accent-tint" | "canvas-tint");
-            /** @description A font id: one every client has (arial, verdana, georgia, tahoma, times-new-roman, courier-new), or a web font, which shows where the client loads it and falls back to a safe font elsewhere. Form themes use the same ids. */
+            /** @description A font id: one every client has, or a web font. */
             fontFamily?: components["schemas"]["EmailFontInput"];
             /** @description Text size in px, 12 to 72. */
             fontSize?: number;
@@ -3058,7 +3426,7 @@ export interface components {
                 bottom?: number;
                 left?: number;
             };
-            /** @description Space inside the block in px on phones (screens up to 620px), 0 to 100 per side; omitted sides keep the block's `padding` (or its default). Email apps that ignore mobile styles use `padding`. */
+            /** @description Space inside the block in px on phones (screens up to 620px), 0 to 100 per side. */
             mobilePadding?: {
                 top?: number;
                 right?: number;
@@ -3113,25 +3481,25 @@ export interface components {
             style?: components["schemas"]["EmailBlockStyleInput"];
             /** @description Show the block only to contacts these segment rules match, checked as each message is rendered. Omit to show it to everyone. */
             visibleIf?: components["schemas"]["SegmentRulesInput"];
-            /** @description Show the block only when this value is present (not missing, empty or false), such as `data.vat` for a VAT row; checked as each message is rendered. */
+            /** @description Show the block only when this value is present, such as `data.vat`. */
             visibleIfPresent?: string;
             /**
-             * @description Show the block only on phones (screens up to 620px) or only on wider screens. Clients that ignore screen size show the desktop version, and so does plain text. Omit to show it everywhere.
+             * @description Show the block only on phones or only on wider screens. Omit to show it everywhere.
              * @enum {string}
              */
             showOn?: "mobile" | "desktop";
             /** @description The logo image's URL; without one, the brand kit's logo. */
             src?: string;
-            /** @description The logo's alt text. Without `src` or a brand kit logo, it shows as a wordmark in the heading font; gallery samples set it to `{{ org.name }}`. */
+            /** @description The logo's alt text. */
             alt?: string;
-            /** @description A share of the row ("100%", "66%", "50%"), or a fixed width from "16px" to "600px", such as "120px" for a logo. Never wider than the row. */
+            /** @description A share of the row ("100%", "50%"), or a fixed width from "16px" to "600px". */
             width?: ("100%" | "66%" | "50%") | string;
             /**
              * @description When unset, headings, text, buttons and boxed text start from the reading side (left, or right in a right-to-left language); other blocks centre.
              * @enum {string}
              */
             align?: "left" | "center" | "right";
-            /** @description Where it links: an `https:`, `http:`, `mailto:` or `tel:` address, or a merge tag. `https://` is added to a bare address such as `acme.com/setup`. A draft may hold anything; a button or video whose link is none of these cannot be published or sent. */
+            /** @description Where it links: an `https:`, `http:`, `mailto:` or `tel:` address, or a merge tag. */
             href?: string;
         } & {
             [key: string]: unknown;
@@ -3145,10 +3513,10 @@ export interface components {
             style?: components["schemas"]["EmailBlockStyleInput"];
             /** @description Show the block only to contacts these segment rules match, checked as each message is rendered. Omit to show it to everyone. */
             visibleIf?: components["schemas"]["SegmentRulesInput"];
-            /** @description Show the block only when this value is present (not missing, empty or false), such as `data.vat` for a VAT row; checked as each message is rendered. */
+            /** @description Show the block only when this value is present, such as `data.vat`. */
             visibleIfPresent?: string;
             /**
-             * @description Show the block only on phones (screens up to 620px) or only on wider screens. Clients that ignore screen size show the desktop version, and so does plain text. Omit to show it everywhere.
+             * @description Show the block only on phones or only on wider screens. Omit to show it everywhere.
              * @enum {string}
              */
             showOn?: "mobile" | "desktop";
@@ -3174,10 +3542,10 @@ export interface components {
             style?: components["schemas"]["EmailBlockStyleInput"];
             /** @description Show the block only to contacts these segment rules match, checked as each message is rendered. Omit to show it to everyone. */
             visibleIf?: components["schemas"]["SegmentRulesInput"];
-            /** @description Show the block only when this value is present (not missing, empty or false), such as `data.vat` for a VAT row; checked as each message is rendered. */
+            /** @description Show the block only when this value is present, such as `data.vat`. */
             visibleIfPresent?: string;
             /**
-             * @description Show the block only on phones (screens up to 620px) or only on wider screens. Clients that ignore screen size show the desktop version, and so does plain text. Omit to show it everywhere.
+             * @description Show the block only on phones or only on wider screens. Omit to show it everywhere.
              * @enum {string}
              */
             showOn?: "mobile" | "desktop";
@@ -3199,23 +3567,23 @@ export interface components {
             style?: components["schemas"]["EmailBlockStyleInput"];
             /** @description Show the block only to contacts these segment rules match, checked as each message is rendered. Omit to show it to everyone. */
             visibleIf?: components["schemas"]["SegmentRulesInput"];
-            /** @description Show the block only when this value is present (not missing, empty or false), such as `data.vat` for a VAT row; checked as each message is rendered. */
+            /** @description Show the block only when this value is present, such as `data.vat`. */
             visibleIfPresent?: string;
             /**
-             * @description Show the block only on phones (screens up to 620px) or only on wider screens. Clients that ignore screen size show the desktop version, and so does plain text. Omit to show it everywhere.
+             * @description Show the block only on phones or only on wider screens. Omit to show it everywhere.
              * @enum {string}
              */
             showOn?: "mobile" | "desktop";
             src?: string;
             alt?: string;
-            /** @description A share of the row ("100%", "66%", "50%"), or a fixed width from "16px" to "600px", such as "120px" for a logo. Never wider than the row. */
+            /** @description A share of the row ("100%", "50%"), or a fixed width from "16px" to "600px". */
             width?: ("100%" | "66%" | "50%") | string;
             /**
              * @description When unset, headings, text, buttons and boxed text start from the reading side (left, or right in a right-to-left language); other blocks centre.
              * @enum {string}
              */
             align?: "left" | "center" | "right";
-            /** @description Where it links: an `https:`, `http:`, `mailto:` or `tel:` address, or a merge tag. `https://` is added to a bare address such as `acme.com/setup`. A draft may hold anything; a button or video whose link is none of these cannot be published or sent. */
+            /** @description Where it links: an `https:`, `http:`, `mailto:` or `tel:` address, or a merge tag. */
             href?: string;
         } & {
             [key: string]: unknown;
@@ -3229,15 +3597,15 @@ export interface components {
             style?: components["schemas"]["EmailBlockStyleInput"];
             /** @description Show the block only to contacts these segment rules match, checked as each message is rendered. Omit to show it to everyone. */
             visibleIf?: components["schemas"]["SegmentRulesInput"];
-            /** @description Show the block only when this value is present (not missing, empty or false), such as `data.vat` for a VAT row; checked as each message is rendered. */
+            /** @description Show the block only when this value is present, such as `data.vat`. */
             visibleIfPresent?: string;
             /**
-             * @description Show the block only on phones (screens up to 620px) or only on wider screens. Clients that ignore screen size show the desktop version, and so does plain text. Omit to show it everywhere.
+             * @description Show the block only on phones or only on wider screens. Omit to show it everywhere.
              * @enum {string}
              */
             showOn?: "mobile" | "desktop";
             text?: string;
-            /** @description Where it links: an `https:`, `http:`, `mailto:` or `tel:` address, or a merge tag. `https://` is added to a bare address such as `acme.com/setup`. A draft may hold anything; a button or video whose link is none of these cannot be published or sent. */
+            /** @description Where it links: an `https:`, `http:`, `mailto:` or `tel:` address, or a merge tag. */
             href?: string;
             /**
              * @description When unset, headings, text, buttons and boxed text start from the reading side (left, or right in a right-to-left language); other blocks centre.
@@ -3264,10 +3632,10 @@ export interface components {
             style?: components["schemas"]["EmailBlockStyleInput"];
             /** @description Show the block only to contacts these segment rules match, checked as each message is rendered. Omit to show it to everyone. */
             visibleIf?: components["schemas"]["SegmentRulesInput"];
-            /** @description Show the block only when this value is present (not missing, empty or false), such as `data.vat` for a VAT row; checked as each message is rendered. */
+            /** @description Show the block only when this value is present, such as `data.vat`. */
             visibleIfPresent?: string;
             /**
-             * @description Show the block only on phones (screens up to 620px) or only on wider screens. Clients that ignore screen size show the desktop version, and so does plain text. Omit to show it everywhere.
+             * @description Show the block only on phones or only on wider screens. Omit to show it everywhere.
              * @enum {string}
              */
             showOn?: "mobile" | "desktop";
@@ -3299,10 +3667,10 @@ export interface components {
             style?: components["schemas"]["EmailBlockStyleInput"];
             /** @description Show the block only to contacts these segment rules match, checked as each message is rendered. Omit to show it to everyone. */
             visibleIf?: components["schemas"]["SegmentRulesInput"];
-            /** @description Show the block only when this value is present (not missing, empty or false), such as `data.vat` for a VAT row; checked as each message is rendered. */
+            /** @description Show the block only when this value is present, such as `data.vat`. */
             visibleIfPresent?: string;
             /**
-             * @description Show the block only on phones (screens up to 620px) or only on wider screens. Clients that ignore screen size show the desktop version, and so does plain text. Omit to show it everywhere.
+             * @description Show the block only on phones or only on wider screens. Omit to show it everywhere.
              * @enum {string}
              */
             showOn?: "mobile" | "desktop";
@@ -3320,14 +3688,14 @@ export interface components {
             style?: components["schemas"]["EmailBlockStyleInput"];
             /** @description Show the block only to contacts these segment rules match, checked as each message is rendered. Omit to show it to everyone. */
             visibleIf?: components["schemas"]["SegmentRulesInput"];
-            /** @description Show the block only when this value is present (not missing, empty or false), such as `data.vat` for a VAT row; checked as each message is rendered. */
+            /** @description Show the block only when this value is present, such as `data.vat`. */
             visibleIfPresent?: string;
             /**
-             * @description Show the block only on phones (screens up to 620px) or only on wider screens. Clients that ignore screen size show the desktop version, and so does plain text. Omit to show it everywhere.
+             * @description Show the block only on phones or only on wider screens. Omit to show it everywhere.
              * @enum {string}
              */
             showOn?: "mobile" | "desktop";
-            /** @description Each column's share of the row in percent, left to right, one per column and adding up to 100, such as [33, 67]. Omit for equal columns. */
+            /** @description Each column's share of the row in percent, adding up to 100, such as [33, 67]. */
             widths?: number[];
             /**
              * @description Where shorter columns sit against the tallest one.
@@ -3350,14 +3718,14 @@ export interface components {
             style?: components["schemas"]["EmailBlockStyleInput"];
             /** @description Show the block only to contacts these segment rules match, checked as each message is rendered. Omit to show it to everyone. */
             visibleIf?: components["schemas"]["SegmentRulesInput"];
-            /** @description Show the block only when this value is present (not missing, empty or false), such as `data.vat` for a VAT row; checked as each message is rendered. */
+            /** @description Show the block only when this value is present, such as `data.vat`. */
             visibleIfPresent?: string;
             /**
-             * @description Show the block only on phones (screens up to 620px) or only on wider screens. Clients that ignore screen size show the desktop version, and so does plain text. Omit to show it everywhere.
+             * @description Show the block only on phones or only on wider screens. Omit to show it everywhere.
              * @enum {string}
              */
             showOn?: "mobile" | "desktop";
-            /** @description Each column's share of the row in percent, left to right, one per column and adding up to 100, such as [33, 67]. Omit for equal columns. */
+            /** @description Each column's share of the row in percent, adding up to 100, such as [33, 67]. */
             widths?: number[];
             /**
              * @description Where shorter columns sit against the tallest one.
@@ -3380,10 +3748,10 @@ export interface components {
             style?: components["schemas"]["EmailBlockStyleInput"];
             /** @description Show the block only to contacts these segment rules match, checked as each message is rendered. Omit to show it to everyone. */
             visibleIf?: components["schemas"]["SegmentRulesInput"];
-            /** @description Show the block only when this value is present (not missing, empty or false), such as `data.vat` for a VAT row; checked as each message is rendered. */
+            /** @description Show the block only when this value is present, such as `data.vat`. */
             visibleIfPresent?: string;
             /**
-             * @description Show the block only on phones (screens up to 620px) or only on wider screens. Clients that ignore screen size show the desktop version, and so does plain text. Omit to show it everywhere.
+             * @description Show the block only on phones or only on wider screens. Omit to show it everywhere.
              * @enum {string}
              */
             showOn?: "mobile" | "desktop";
@@ -3407,10 +3775,10 @@ export interface components {
             style?: components["schemas"]["EmailBlockStyleInput"];
             /** @description Show the block only to contacts these segment rules match, checked as each message is rendered. Omit to show it to everyone. */
             visibleIf?: components["schemas"]["SegmentRulesInput"];
-            /** @description Show the block only when this value is present (not missing, empty or false), such as `data.vat` for a VAT row; checked as each message is rendered. */
+            /** @description Show the block only when this value is present, such as `data.vat`. */
             visibleIfPresent?: string;
             /**
-             * @description Show the block only on phones (screens up to 620px) or only on wider screens. Clients that ignore screen size show the desktop version, and so does plain text. Omit to show it everywhere.
+             * @description Show the block only on phones or only on wider screens. Omit to show it everywhere.
              * @enum {string}
              */
             showOn?: "mobile" | "desktop";
@@ -3433,10 +3801,10 @@ export interface components {
             style?: components["schemas"]["EmailBlockStyleInput"];
             /** @description Show the block only to contacts these segment rules match, checked as each message is rendered. Omit to show it to everyone. */
             visibleIf?: components["schemas"]["SegmentRulesInput"];
-            /** @description Show the block only when this value is present (not missing, empty or false), such as `data.vat` for a VAT row; checked as each message is rendered. */
+            /** @description Show the block only when this value is present, such as `data.vat`. */
             visibleIfPresent?: string;
             /**
-             * @description Show the block only on phones (screens up to 620px) or only on wider screens. Clients that ignore screen size show the desktop version, and so does plain text. Omit to show it everywhere.
+             * @description Show the block only on phones or only on wider screens. Omit to show it everywhere.
              * @enum {string}
              */
             showOn?: "mobile" | "desktop";
@@ -3458,10 +3826,10 @@ export interface components {
             style?: components["schemas"]["EmailBlockStyleInput"];
             /** @description Show the block only to contacts these segment rules match, checked as each message is rendered. Omit to show it to everyone. */
             visibleIf?: components["schemas"]["SegmentRulesInput"];
-            /** @description Show the block only when this value is present (not missing, empty or false), such as `data.vat` for a VAT row; checked as each message is rendered. */
+            /** @description Show the block only when this value is present, such as `data.vat`. */
             visibleIfPresent?: string;
             /**
-             * @description Show the block only on phones (screens up to 620px) or only on wider screens. Clients that ignore screen size show the desktop version, and so does plain text. Omit to show it everywhere.
+             * @description Show the block only on phones or only on wider screens. Omit to show it everywhere.
              * @enum {string}
              */
             showOn?: "mobile" | "desktop";
@@ -3479,10 +3847,10 @@ export interface components {
             style?: components["schemas"]["EmailBlockStyleInput"];
             /** @description Show the block only to contacts these segment rules match, checked as each message is rendered. Omit to show it to everyone. */
             visibleIf?: components["schemas"]["SegmentRulesInput"];
-            /** @description Show the block only when this value is present (not missing, empty or false), such as `data.vat` for a VAT row; checked as each message is rendered. */
+            /** @description Show the block only when this value is present, such as `data.vat`. */
             visibleIfPresent?: string;
             /**
-             * @description Show the block only on phones (screens up to 620px) or only on wider screens. Clients that ignore screen size show the desktop version, and so does plain text. Omit to show it everywhere.
+             * @description Show the block only on phones or only on wider screens. Omit to show it everywhere.
              * @enum {string}
              */
             showOn?: "mobile" | "desktop";
@@ -3499,10 +3867,10 @@ export interface components {
             style?: components["schemas"]["EmailBlockStyleInput"];
             /** @description Show the block only to contacts these segment rules match, checked as each message is rendered. Omit to show it to everyone. */
             visibleIf?: components["schemas"]["SegmentRulesInput"];
-            /** @description Show the block only when this value is present (not missing, empty or false), such as `data.vat` for a VAT row; checked as each message is rendered. */
+            /** @description Show the block only when this value is present, such as `data.vat`. */
             visibleIfPresent?: string;
             /**
-             * @description Show the block only on phones (screens up to 620px) or only on wider screens. Clients that ignore screen size show the desktop version, and so does plain text. Omit to show it everywhere.
+             * @description Show the block only on phones or only on wider screens. Omit to show it everywhere.
              * @enum {string}
              */
             showOn?: "mobile" | "desktop";
@@ -3514,7 +3882,7 @@ export interface components {
             text?: string;
             text2?: string;
             desc?: string;
-            /** @description Where it links: an `https:`, `http:`, `mailto:` or `tel:` address, or a merge tag. `https://` is added to a bare address such as `acme.com/setup`. A draft may hold anything; a button or video whose link is none of these cannot be published or sent. */
+            /** @description Where it links: an `https:`, `http:`, `mailto:` or `tel:` address, or a merge tag. */
             href?: string;
             src?: string;
             alt?: string;
@@ -3530,17 +3898,17 @@ export interface components {
             style?: components["schemas"]["EmailBlockStyleInput"];
             /** @description Show the block only to contacts these segment rules match, checked as each message is rendered. Omit to show it to everyone. */
             visibleIf?: components["schemas"]["SegmentRulesInput"];
-            /** @description Show the block only when this value is present (not missing, empty or false), such as `data.vat` for a VAT row; checked as each message is rendered. */
+            /** @description Show the block only when this value is present, such as `data.vat`. */
             visibleIfPresent?: string;
             /**
-             * @description Show the block only on phones (screens up to 620px) or only on wider screens. Clients that ignore screen size show the desktop version, and so does plain text. Omit to show it everywhere.
+             * @description Show the block only on phones or only on wider screens. Omit to show it everywhere.
              * @enum {string}
              */
             showOn?: "mobile" | "desktop";
             src?: string;
             alt?: string;
             text?: string;
-            /** @description Where it links: an `https:`, `http:`, `mailto:` or `tel:` address, or a merge tag. `https://` is added to a bare address such as `acme.com/setup`. A draft may hold anything; a button or video whose link is none of these cannot be published or sent. */
+            /** @description Where it links: an `https:`, `http:`, `mailto:` or `tel:` address, or a merge tag. */
             href?: string;
         } & {
             [key: string]: unknown;
@@ -3554,10 +3922,10 @@ export interface components {
             style?: components["schemas"]["EmailBlockStyleInput"];
             /** @description Show the block only to contacts these segment rules match, checked as each message is rendered. Omit to show it to everyone. */
             visibleIf?: components["schemas"]["SegmentRulesInput"];
-            /** @description Show the block only when this value is present (not missing, empty or false), such as `data.vat` for a VAT row; checked as each message is rendered. */
+            /** @description Show the block only when this value is present, such as `data.vat`. */
             visibleIfPresent?: string;
             /**
-             * @description Show the block only on phones (screens up to 620px) or only on wider screens. Clients that ignore screen size show the desktop version, and so does plain text. Omit to show it everywhere.
+             * @description Show the block only on phones or only on wider screens. Omit to show it everywhere.
              * @enum {string}
              */
             showOn?: "mobile" | "desktop";
@@ -3573,7 +3941,7 @@ export interface components {
                 href: string;
             }[];
             /**
-             * @description Each link as its network's icon (the default), the icon and its label, or the label alone. The network is read from the link's address; any other address shows a globe.
+             * @description Whether each link shows as its network's icon (the default), the icon and its label, or the label alone.
              * @enum {string}
              */
             display?: "icons" | "both" | "text";
@@ -3594,10 +3962,10 @@ export interface components {
             style?: components["schemas"]["EmailBlockStyleInput"];
             /** @description Show the block only to contacts these segment rules match, checked as each message is rendered. Omit to show it to everyone. */
             visibleIf?: components["schemas"]["SegmentRulesInput"];
-            /** @description Show the block only when this value is present (not missing, empty or false), such as `data.vat` for a VAT row; checked as each message is rendered. */
+            /** @description Show the block only when this value is present, such as `data.vat`. */
             visibleIfPresent?: string;
             /**
-             * @description Show the block only on phones (screens up to 620px) or only on wider screens. Clients that ignore screen size show the desktop version, and so does plain text. Omit to show it everywhere.
+             * @description Show the block only on phones or only on wider screens. Omit to show it everywhere.
              * @enum {string}
              */
             showOn?: "mobile" | "desktop";
@@ -3629,10 +3997,10 @@ export interface components {
             style?: components["schemas"]["EmailBlockStyleInput"];
             /** @description Show the block only to contacts these segment rules match, checked as each message is rendered. Omit to show it to everyone. */
             visibleIf?: components["schemas"]["SegmentRulesInput"];
-            /** @description Show the block only when this value is present (not missing, empty or false), such as `data.vat` for a VAT row; checked as each message is rendered. */
+            /** @description Show the block only when this value is present, such as `data.vat`. */
             visibleIfPresent?: string;
             /**
-             * @description Show the block only on phones (screens up to 620px) or only on wider screens. Clients that ignore screen size show the desktop version, and so does plain text. Omit to show it everywhere.
+             * @description Show the block only on phones or only on wider screens. Omit to show it everywhere.
              * @enum {string}
              */
             showOn?: "mobile" | "desktop";
@@ -3649,14 +4017,14 @@ export interface components {
             style?: components["schemas"]["EmailBlockStyleInput"];
             /** @description Show the block only to contacts these segment rules match, checked as each message is rendered. Omit to show it to everyone. */
             visibleIf?: components["schemas"]["SegmentRulesInput"];
-            /** @description Show the block only when this value is present (not missing, empty or false), such as `data.vat` for a VAT row; checked as each message is rendered. */
+            /** @description Show the block only when this value is present, such as `data.vat`. */
             visibleIfPresent?: string;
             /**
-             * @description Show the block only on phones (screens up to 620px) or only on wider screens. Clients that ignore screen size show the desktop version, and so does plain text. Omit to show it everywhere.
+             * @description Show the block only on phones or only on wider screens. Omit to show it everywhere.
              * @enum {string}
              */
             showOn?: "mobile" | "desktop";
-            /** @description A photo behind the section's blocks, covering the box. Needs `style.backgroundColor`, which Outlook for Windows and clients with images off show instead, and which text is made readable on. */
+            /** @description A photo behind the section's blocks, covering the box. */
             backgroundImage?: string;
             /** @description The section's child blocks, drawn inside its box. */
             blocks: components["schemas"]["EmailBlockInput"][];
@@ -3678,9 +4046,9 @@ export interface components {
              * @enum {string}
              */
             align?: "left" | "center" | "right";
-            /** @description False leaves out the unsubscribe link, for a transactional email (a receipt, a sign-in code). A marketing send adds the sender's own link anyway. */
+            /** @description False leaves out the unsubscribe link, for a transactional email. */
             unsubscribeLink?: boolean;
-            /** @description The words of the unsubscribe link, "Unsubscribe" by default. The link opens a page that also manages topic preferences, so "Unsubscribe or manage preferences" is accurate. */
+            /** @description The words of the unsubscribe link, "Unsubscribe" by default. */
             unsubscribeLabel?: string;
         } & {
             [key: string]: unknown;
@@ -3694,10 +4062,10 @@ export interface components {
             style?: components["schemas"]["EmailBlockStyleInput"];
             /** @description Show the block only to contacts these segment rules match, checked as each message is rendered. Omit to show it to everyone. */
             visibleIf?: components["schemas"]["SegmentRulesInput"];
-            /** @description Show the block only when this value is present (not missing, empty or false), such as `data.vat` for a VAT row; checked as each message is rendered. */
+            /** @description Show the block only when this value is present, such as `data.vat`. */
             visibleIfPresent?: string;
             /**
-             * @description Show the block only on phones (screens up to 620px) or only on wider screens. Clients that ignore screen size show the desktop version, and so does plain text. Omit to show it everywhere.
+             * @description Show the block only on phones or only on wider screens. Omit to show it everywhere.
              * @enum {string}
              */
             showOn?: "mobile" | "desktop";
@@ -3716,10 +4084,10 @@ export interface components {
             type: "shared";
             /** @description Visual overrides for this block, such as colours, font and spacing. */
             style?: components["schemas"]["EmailBlockStyleInput"];
-            /** @description Show the block only when this value is present (not missing, empty or false), such as `data.vat` for a VAT row; checked as each message is rendered. */
+            /** @description Show the block only when this value is present, such as `data.vat`. */
             visibleIfPresent?: string;
             /**
-             * @description Show the block only on phones (screens up to 620px) or only on wider screens. Clients that ignore screen size show the desktop version, and so does plain text. Omit to show it everywhere.
+             * @description Show the block only on phones or only on wider screens. Omit to show it everywhere.
              * @enum {string}
              */
             showOn?: "mobile" | "desktop";
@@ -3785,7 +4153,7 @@ export interface components {
              * @constant
              */
             kind: "html";
-            /** @description The whole email as HTML. Merge tags work as in a design; `{{unsubscribe_url}}` as a link's href places the unsubscribe link, which marketing sends otherwise get below the email, with the workspace postal address when the email does not show it. */
+            /** @description The whole email as HTML. Merge tags work as in a design. */
             html: string;
             /** @description Plain text sent instead of the version generated from the HTML. */
             plainTextOverride?: string | null;
@@ -3798,7 +4166,7 @@ export interface components {
             kind?: "design";
             /** @description The block format version; use the current one, 1. */
             schemaVersion: number;
-            /** @description The blocks, rendered top to bottom: at most 200 across the whole tree and five levels including the root. The footer stays at the root. */
+            /** @description The blocks, rendered top to bottom: at most 200 across the tree and five levels. */
             blocks: components["schemas"]["EmailBlockInput"][];
             /** @description Theme values this email overrides. */
             theme: components["schemas"]["EmailThemeInput"];
@@ -3809,6 +4177,179 @@ export interface components {
         };
         /** @description The email: a design, or HTML. Copied from a template, or written here; later template edits do not change it. */
         TemplateSnapshotInput: components["schemas"]["DesignSnapshotInput"] | components["schemas"]["HtmlSnapshotInput"];
+        CreateListInput: {
+            /** @description Unique within the workspace, ignoring case. */
+            name: string;
+            description?: string | null;
+        };
+        UpdateListInput: {
+            /** @description Unique within the workspace, ignoring case. */
+            name?: string;
+            description?: string | null;
+        };
+        ListContactsInput: {
+            /** @description Kirora's ids for the contacts. */
+            contactIds: string[];
+        } | {
+            /** @description Your own ids for the contacts, as set with identify. */
+            externalIds: string[];
+        } | {
+            /** @description Email addresses, matched trimmed and without case. */
+            emails: string[];
+        };
+        EventContextOsInput: {
+            /** @description `iOS`, `Android`. */
+            name?: string;
+            /** @description `17.4.1`. */
+            version?: string;
+        };
+        EventContextLibraryInput: {
+            /** @description `kirora-web`, `kirora-ios`, `kirora-node`. */
+            name?: string;
+            /** @description `1.4.0`. */
+            version?: string;
+        };
+        EventContextInput: {
+            /** @description The visit, from the SDK. */
+            sessionId?: string;
+            /** @description As BCP 47, `en-GB`; extensions such as `-u-fw-mon` are dropped. */
+            locale?: string;
+            /** @description As IANA, `Europe/Berlin`. */
+            timezone?: string;
+            /** @description Web: the page as visited, with query strings kept and fragments removed. */
+            page?: {
+                /** @description The canonical URL if the page has one, with the page's query string added unless it has its own; else the page's address. */
+                url?: string;
+                path?: string;
+                /** @description The visited address's query string, `?plan=pro`; empty or absent when it has none. */
+                search?: string;
+                title?: string;
+                referrer?: string;
+            };
+            /** @description Web: the `utm_*` parameters of the page, each cut to 256 characters. */
+            campaign?: {
+                source?: string;
+                medium?: string;
+                name?: string;
+                term?: string;
+                content?: string;
+            };
+            device?: {
+                /** @description A random id the SDK keeps on the device; never a hardware id. */
+                id?: string;
+                /** @description Mobile: `Apple`, `Samsung`. */
+                manufacturer?: string;
+                /** @description Mobile: `ios` or `android`. */
+                type?: string;
+            };
+            /** @description Mobile: the app the event happened in. */
+            app?: {
+                name?: string;
+                /** @description As the app shows it, `2.4.0`. */
+                version?: string;
+                /** @description The build number, `412`. */
+                build?: string;
+                /** @description The bundle id (iOS) or package name (Android). */
+                namespace?: string;
+            };
+            /** @description Mobile: the operating system. */
+            os?: components["schemas"]["EventContextOsInput"];
+            /** @description Mobile: the screen in points (iOS) or pixels (Android), and its scale. */
+            screen?: {
+                width?: number;
+                height?: number;
+                density?: number;
+            };
+            /** @description The Kirora SDK or server library that sent the event; Kirora fills it in for its own. */
+            library?: components["schemas"]["EventContextLibraryInput"];
+            ip?: string;
+            userAgent?: string;
+        };
+        TrackEventInput: {
+            /**
+             * Format: uuid
+             * @description Kirora's id for the contact.
+             */
+            contactId: string;
+            /**
+             * @description Case-sensitive, up to 128 characters once leading and trailing spaces are removed.
+             * @example Order Completed
+             */
+            name: string;
+            /**
+             * @description Free-form details of the event; at most 16 KB, keys up to 64 characters, `products` up to 250 lines.
+             * @default {}
+             */
+            properties?: {
+                [key: string]: unknown;
+            };
+            /**
+             * Format: date-time
+             * @description When it happened; defaults to now. At most 24 hours ahead.
+             */
+            occurredAt?: string;
+            /** @description Where and on what it happened, beside the properties. */
+            context?: components["schemas"]["EventContextInput"];
+        } | {
+            /** @description Your own id for the contact, as set with identify. */
+            externalId: string;
+            /**
+             * @description Case-sensitive, up to 128 characters once leading and trailing spaces are removed.
+             * @example Order Completed
+             */
+            name: string;
+            /**
+             * @description Free-form details of the event; at most 16 KB, keys up to 64 characters, `products` up to 250 lines.
+             * @default {}
+             */
+            properties?: {
+                [key: string]: unknown;
+            };
+            /**
+             * Format: date-time
+             * @description When it happened; defaults to now. At most 24 hours ahead.
+             */
+            occurredAt?: string;
+            /** @description Where and on what it happened, beside the properties. */
+            context?: components["schemas"]["EventContextInput"];
+        } | {
+            /** @description The contact's email address, matched trimmed and without case. */
+            email: string;
+            /**
+             * @description Case-sensitive, up to 128 characters once leading and trailing spaces are removed.
+             * @example Order Completed
+             */
+            name: string;
+            /**
+             * @description Free-form details of the event; at most 16 KB, keys up to 64 characters, `products` up to 250 lines.
+             * @default {}
+             */
+            properties?: {
+                [key: string]: unknown;
+            };
+            /**
+             * Format: date-time
+             * @description When it happened; defaults to now. At most 24 hours ahead.
+             */
+            occurredAt?: string;
+            /** @description Where and on what it happened, beside the properties. */
+            context?: components["schemas"]["EventContextInput"];
+        };
+        TrackEventsBatchInput: {
+            events: {
+                /** @description As the `Idempotency-Key` header of a single track: one per event you mean. */
+                idempotencyKey?: string;
+                event: components["schemas"]["TrackEventInput"];
+            }[];
+        };
+        PushTranslationsInput: {
+            [key: string]: {
+                /** @description The notification title (up to 100 characters). */
+                title?: string;
+                /** @description The notification text (up to 500 characters). */
+                body?: string;
+            };
+        };
         CampaignUtmInput: {
             enabled: boolean;
             source?: string;
@@ -3823,12 +4364,19 @@ export interface components {
             /** @description How long a message over a limit keeps being retried before it is skipped with reason `message_limit`: whole hours, at most 48. Unset, it is skipped at once. Absent when `apply` is false. */
             retryFor?: components["schemas"]["DurationInput"];
         };
-        /** @enum {string} */
-        ChannelInput: "email" | "push";
+        TransactionalSmsContentInput: {
+            /**
+             * Format: uuid
+             * @description The SMS sender or sender group. Needed only when the workspace has more than one.
+             */
+            senderId?: string;
+            /** @description The text, with the same `{{ … }}` merge tags as email. Up to 1,600 characters after rendering, never truncated. */
+            body: string;
+        };
         AbTestSettingsInput: {
             /** @description Versions 2 to 4. Version 1 is the campaign's own `content`. */
             versions: {
-                /** @description Subject, preview text, sender and design; any left out are version 1's. A subject test sets only `subject`. `from` may change the sender's name, not the address. */
+                /** @description Subject, preview text, sender and design; any left out are version 1's. */
                 email?: {
                     /** @description The subject line. Merge tags are allowed. */
                     subject?: string;
@@ -3855,7 +4403,7 @@ export interface components {
             /** @description The share of the audience, in percent, the versions go to, split evenly between them. The rest get the winner. */
             testPercent: number;
             /**
-             * @description How the winner is picked: the version with the highest click or open rate over its delivered messages (as the campaign's own rates; over sent until any version has a delivery), or the highest share of its sent messages that reached the campaign's conversion goal (`conversionGoalId`). Opens overcount: machine opens (Apple Mail Privacy Protection, Gmail's prefetch, mail scanners) count unread email as opened. A push test is decided by clicks (a tap the app reports with a link to follow, so the push needs an `actionUrl`) or conversions, not opens. A tie goes to the lower version.
+             * @description How the winner is picked.
              * @default clicks
              * @enum {string}
              */
@@ -3865,7 +4413,7 @@ export interface components {
              * @description The campaign's conversion goal that decides; required when `winnerBy` is `conversions`.
              */
             conversionGoalId?: string;
-            /** @description How long after the test went out to pick the winner and send it to the rest, from 1 to 72 hours; `null` to pick it by hand. */
+            /** @description How long after the test went out to pick the winner and send it to the rest. */
             decideAfter: components["schemas"]["DurationInput"] | null;
         };
         CampaignExclusionsInput: {
@@ -3890,9 +4438,9 @@ export interface components {
             per: "minute" | "hour" | "day";
         };
         CampaignDeliveryInput: {
-            /** @description How fast it goes out; `null` as fast as the plan allows. The plan's own send rate still applies, so a campaign can only slow a send down. */
+            /** @description How fast it goes out; `null` as fast as the plan allows. */
             rateLimit: components["schemas"]["CampaignRateLimitInput"] | null;
-            /** @description From when sending starts, from 1 to 720 hours: recipients not yet sent when it passes are skipped with reason `expired`. A rate-limited send always expires, after 720 hours unless set. With an A/B test it must outlast `abTest.decideAfter`. `null`: no expiry. */
+            /** @description From when sending starts, from 1 to 720 hours: recipients not yet sent when it passes are skipped with reason `expired`. */
             expiresAfter: components["schemas"]["DurationInput"] | null;
         };
         CreateCampaignInput: {
@@ -3913,7 +4461,7 @@ export interface components {
             segmentId?: string;
             /** @description Send to contacts matching these rules. Choose at most one audience. */
             audienceRules?: components["schemas"]["SegmentRulesInput"];
-            /** @description Leave out the members of these lists and segments ("don't send to"); beside all contacts, lists or a segment, not rules, as rules exclude within themselves. */
+            /** @description Leave out the members of these lists and segments ("don't send to"). */
             exclusions?: components["schemas"]["CampaignExclusionsInput"] | null;
             /** @description Send only to contacts the topic reaches. Omit to reach everyone with consent. */
             topicId?: string | null;
@@ -3940,6 +4488,17 @@ export interface components {
                     replyTo?: string;
                     /** @description The email design. Needed to send. */
                     templateSnapshot?: components["schemas"]["TemplateSnapshotInput"];
+                    /** @description The email in other languages, keyed by language tag (`fr`, `pt-BR`). */
+                    translations?: {
+                        [key: string]: {
+                            /** @description The subject line. Merge tags are allowed. */
+                            subject?: string;
+                            /** @description Shown by inboxes after the subject. Merge tags are allowed; keep it near 100 characters. */
+                            previewText?: string;
+                            /** @description This language's design; left out, it uses the main email's. */
+                            templateSnapshot?: components["schemas"]["TemplateSnapshotInput"];
+                        };
+                    };
                 };
                 /** @description The notification content. Needed to send once `channels` has `push`. */
                 push?: {
@@ -3966,7 +4525,7 @@ export interface components {
                     data?: {
                         [key: string]: string;
                     };
-                    /** @description Up to 2 action buttons. */
+                    /** @description Up to 2 action buttons. iPhones show them through a notification service extension. */
                     buttons?: {
                         /** @description The button label. */
                         title: string;
@@ -3985,11 +4544,13 @@ export interface components {
                     /** @description How long a provider keeps trying an offline device, up to 28 days; zero delivers now or never. Defaults to one day. */
                     ttl?: components["schemas"]["DurationOrZeroInput"];
                     /**
-                     * @description `high` asks the push service to deliver promptly, even to a sleeping device; `normal` lets it wait for a good moment to save battery. Device settings and the app still decide whether and how it is shown. Unset, a transactional push is `high` and any other `normal`.
+                     * @description How urgently to deliver: `high` (the default) or `normal`.
                      * @enum {string}
                      */
                     urgency?: "high" | "normal";
-                    /** @description Fields that differ on one platform, each replacing the shared one there (a whole `data` map, not merged key by key). On iOS and Android `actionUrl` may be an app link such as `myapp://orders`; the shared one and the web one must be HTTPS. */
+                    /** @description The title and body in other languages, keyed by language tag. */
+                    translations?: components["schemas"]["PushTranslationsInput"];
+                    /** @description Fields that differ on one platform, each replacing the shared one there. */
                     overrides?: {
                         /** @description Replaces shared fields on iOS. */
                         ios?: {
@@ -4012,7 +4573,7 @@ export interface components {
                             data?: {
                                 [key: string]: string;
                             };
-                            /** @description Up to 2 action buttons. */
+                            /** @description Up to 2 action buttons. iPhones show them through a notification service extension. */
                             buttons?: {
                                 /** @description The button label. */
                                 title: string;
@@ -4031,7 +4592,7 @@ export interface components {
                             /** @description How long a provider keeps trying an offline device, up to 28 days; zero delivers now or never. Defaults to one day. */
                             ttl?: components["schemas"]["DurationOrZeroInput"];
                             /**
-                             * @description `high` asks the push service to deliver promptly, even to a sleeping device; `normal` lets it wait for a good moment to save battery. Device settings and the app still decide whether and how it is shown. Unset, a transactional push is `high` and any other `normal`.
+                             * @description How urgently to deliver: `high` (the default) or `normal`.
                              * @enum {string}
                              */
                             urgency?: "high" | "normal";
@@ -4064,7 +4625,7 @@ export interface components {
                             data?: {
                                 [key: string]: string;
                             };
-                            /** @description Up to 2 action buttons. */
+                            /** @description Up to 2 action buttons. iPhones show them through a notification service extension. */
                             buttons?: {
                                 /** @description The button label. */
                                 title: string;
@@ -4083,11 +4644,11 @@ export interface components {
                             /** @description How long a provider keeps trying an offline device, up to 28 days; zero delivers now or never. Defaults to one day. */
                             ttl?: components["schemas"]["DurationOrZeroInput"];
                             /**
-                             * @description `high` asks the push service to deliver promptly, even to a sleeping device; `normal` lets it wait for a good moment to save battery. Device settings and the app still decide whether and how it is shown. Unset, a transactional push is `high` and any other `normal`.
+                             * @description How urgently to deliver: `high` (the default) or `normal`.
                              * @enum {string}
                              */
                             urgency?: "high" | "normal";
-                            /** @description The Android notification channel to post in, which the app creates; it sets the sound and importance a person can tune, e.g. one for offers and one for orders. */
+                            /** @description The Android notification channel to post in. */
                             channelId?: string;
                         };
                         /** @description Replaces shared fields on web. */
@@ -4115,7 +4676,7 @@ export interface components {
                             data?: {
                                 [key: string]: string;
                             };
-                            /** @description Up to 2 action buttons. */
+                            /** @description Up to 2 action buttons. iPhones show them through a notification service extension. */
                             buttons?: {
                                 /** @description The button label. */
                                 title: string;
@@ -4134,7 +4695,7 @@ export interface components {
                             /** @description How long a provider keeps trying an offline device, up to 28 days; zero delivers now or never. Defaults to one day. */
                             ttl?: components["schemas"]["DurationOrZeroInput"];
                             /**
-                             * @description `high` asks the push service to deliver promptly, even to a sleeping device; `normal` lets it wait for a good moment to save battery. Device settings and the app still decide whether and how it is shown. Unset, a transactional push is `high` and any other `normal`.
+                             * @description How urgently to deliver: `high` (the default) or `normal`.
                              * @enum {string}
                              */
                             urgency?: "high" | "normal";
@@ -4146,8 +4707,27 @@ export interface components {
                      */
                     pushProjectId?: string;
                 };
+                /** @description The text message. Needed to send once `channels` has `sms`. */
+                sms?: {
+                    /**
+                     * Format: uuid
+                     * @description The SMS sender, or sender group, to send from (`GET /sms-senders`, `GET /sms-sender-groups`).
+                     */
+                    senderId?: string;
+                    /** @description The text, with the same `{{ … }}` merge tags as email. Up to 1,600 characters after rendering, never truncated. */
+                    body?: string;
+                    /** @description The opt-out text appended after the body and counted in its length. */
+                    optOutText?: string;
+                    /**
+                     * @description Whether this SMS waits for each recipient's sending hours.
+                     * @enum {string}
+                     */
+                    sendingHours?: "workspace" | "always" | "never";
+                    /** @description Whether a message from a number starts with the brand's name and a colon. */
+                    includeBrandName?: boolean;
+                };
             };
-            /** @description Test 2 to 4 versions of the email or push on part of the audience, then send the winner to the rest. Email-only or push-only campaigns; not with a trigger. With a local-time schedule the winner is picked `decideAfter` after the test has reached every timezone (with `next_day`, after the next-day sends too). */
+            /** @description Test 2 to 4 versions of the email or push on part of the audience, then send the winner to the rest. */
             abTest?: components["schemas"]["AbTestSettingsInput"];
             /** @description How fast it goes out, and until when. Omit to send as fast as the plan allows. */
             delivery?: components["schemas"]["CampaignDeliveryInput"] | null;
@@ -4166,7 +4746,7 @@ export interface components {
             /** @constant */
             type: "local_time";
             /**
-             * @description The wall-clock time (`YYYY-MM-DDTHH:MM`, no timezone) each contact receives it at on their own clock. It may already have passed in some timezones, not in all.
+             * @description The wall-clock time (`YYYY-MM-DDTHH:MM`, no timezone) each contact receives it at on their own clock.
              * @example 2026-11-03T09:00
              */
             localDateTime: string;
@@ -4176,7 +4756,7 @@ export interface components {
              */
             timezoneIfUnknown?: string;
             /**
-             * @description Where the time has already gone when it is scheduled: `send_now` sends there at once, `next_day` at the same time the next day, and `skip` leaves those contacts out (skipped with `local_time_passed`).
+             * @description What happens to contacts whose scheduled time has already gone.
              * @default send_now
              * @enum {string}
              */
@@ -4215,255 +4795,6 @@ export interface components {
             /** @description The people to send to, each named by one identifier. */
             recipients: components["schemas"]["CampaignRecipientInput"][];
         };
-        EventContextInput: {
-            /** @description The visit, from the SDK. */
-            sessionId?: string;
-            /** @description As BCP 47, `en-GB`. */
-            locale?: string;
-            /** @description As IANA, `Europe/Berlin`. */
-            timezone?: string;
-            /** @description Web: the page as visited: query strings kept, fragments removed. A longer value is cut, not refused: `url`, `search` and `referrer` at 8192 characters, `path` at 2048, `title` at 256. */
-            page?: {
-                /** @description The canonical URL if the page has one, with the page's query string added unless it has its own; else the page's address. */
-                url?: string;
-                path?: string;
-                /** @description The visited address's query string, `?plan=pro`; empty or absent when it has none. */
-                search?: string;
-                title?: string;
-                referrer?: string;
-            };
-            /** @description Web: the `utm_*` parameters of the page, each cut to 256 characters. */
-            campaign?: {
-                source?: string;
-                medium?: string;
-                name?: string;
-                term?: string;
-                content?: string;
-            };
-            device?: {
-                /** @description A random id the SDK keeps on the device; never a hardware id. */
-                id?: string;
-            };
-            library?: {
-                name?: string;
-                version?: string;
-            };
-            ip?: string;
-            userAgent?: string;
-        };
-        TrackEventInput: {
-            /**
-             * Format: uuid
-             * @description Kirora's id for the contact.
-             */
-            contactId: string;
-            /**
-             * @description Case-sensitive, up to 128 characters once leading and trailing spaces are removed. `contact.*` is reserved, and `Ordered Product` is recorded from each `Order Completed`.
-             * @example Order Completed
-             */
-            name: string;
-            /**
-             * @description Free-form details of the event; at most 16 KB, keys up to 64 characters, `products` up to 250 lines.
-             * @default {}
-             */
-            properties?: {
-                [key: string]: unknown;
-            };
-            /**
-             * Format: date-time
-             * @description When it happened; defaults to now. At most 24 hours ahead.
-             */
-            occurredAt?: string;
-            /** @description Where and on what it happened, beside the properties. */
-            context?: components["schemas"]["EventContextInput"];
-        } | {
-            /** @description Your own id for the contact, as set with identify. */
-            externalId: string;
-            /**
-             * @description Case-sensitive, up to 128 characters once leading and trailing spaces are removed. `contact.*` is reserved, and `Ordered Product` is recorded from each `Order Completed`.
-             * @example Order Completed
-             */
-            name: string;
-            /**
-             * @description Free-form details of the event; at most 16 KB, keys up to 64 characters, `products` up to 250 lines.
-             * @default {}
-             */
-            properties?: {
-                [key: string]: unknown;
-            };
-            /**
-             * Format: date-time
-             * @description When it happened; defaults to now. At most 24 hours ahead.
-             */
-            occurredAt?: string;
-            /** @description Where and on what it happened, beside the properties. */
-            context?: components["schemas"]["EventContextInput"];
-        } | {
-            /** @description The contact's email address, matched trimmed and without case. */
-            email: string;
-            /**
-             * @description Case-sensitive, up to 128 characters once leading and trailing spaces are removed. `contact.*` is reserved, and `Ordered Product` is recorded from each `Order Completed`.
-             * @example Order Completed
-             */
-            name: string;
-            /**
-             * @description Free-form details of the event; at most 16 KB, keys up to 64 characters, `products` up to 250 lines.
-             * @default {}
-             */
-            properties?: {
-                [key: string]: unknown;
-            };
-            /**
-             * Format: date-time
-             * @description When it happened; defaults to now. At most 24 hours ahead.
-             */
-            occurredAt?: string;
-            /** @description Where and on what it happened, beside the properties. */
-            context?: components["schemas"]["EventContextInput"];
-        };
-        TrackEventsBatchInput: {
-            events: {
-                /** @description As the `Idempotency-Key` header of a single track: one per event you mean. Optional, but without one a retried entry records the event again. */
-                idempotencyKey?: string;
-                event: components["schemas"]["TrackEventInput"];
-            }[];
-        };
-        CreateListInput: {
-            /** @description Unique within the workspace, ignoring case. */
-            name: string;
-            description?: string | null;
-        };
-        UpdateListInput: {
-            /** @description Unique within the workspace, ignoring case. */
-            name?: string;
-            description?: string | null;
-        };
-        ListContactsInput: {
-            /** @description Kirora's ids for the contacts. */
-            contactIds: string[];
-        } | {
-            /** @description Your own ids for the contacts, as set with identify. */
-            externalIds: string[];
-        } | {
-            /** @description Email addresses, matched trimmed and without case. */
-            emails: string[];
-        };
-        ContactDatesInput: {
-            [key: string]: string | null;
-        };
-        ConsentStatementInput: {
-            /**
-             * @description The legal basis the contacts agreed under.
-             * @enum {string}
-             */
-            basis: "opted_in" | "existing_customer";
-            /** @description Where and how they agreed, e.g. "Checkout opt-in on shop.example.com". */
-            evidence: string;
-            /**
-             * Format: date-time
-             * @description When they agreed, if before now: a signup imported or synced later. Omitted, it is when Kirora records the grant.
-             */
-            consentedAt?: string;
-            /** @description The words they agreed to, e.g. the checkbox label they ticked. */
-            wording?: string;
-        };
-        SetContactConsentInput: {
-            /** @description Consent to email. Omitted, the current value is kept. */
-            email?: boolean;
-            /** @description Consent to push. Omitted, the current value is kept. */
-            push?: boolean;
-            /** @description How the contact agreed, recorded as the proof of any consent this request grants. Required when it grants consent on a channel or (on identify) a topic, else 400 `VALIDATION_ERROR` at `consent.statement`; withdrawing needs none. */
-            statement?: components["schemas"]["ConsentStatementInput"];
-        };
-        TopicChoiceInput: {
-            /** @description Join (true) or leave (false) the topic on every channel; it clears each channel's own choice. */
-            subscribed?: boolean;
-            /** @description One channel's choice each, applied after `subscribed`; a channel left out keeps its choice. */
-            channels?: {
-                [key: string]: boolean;
-            };
-        };
-        IdentifyContactInput: {
-            /** @description Your own id for the contact, up to 255 characters. Identify matches on it first. */
-            externalId?: string | null;
-            email?: string | null;
-            firstName?: string | null;
-            lastName?: string | null;
-            /** @description Phone number; normalised to E.164 (a leading `+` and country code). */
-            phone?: string | null;
-            /** @description IANA timezone, e.g. `Europe/London`; used for send-time scheduling. */
-            timezone?: string | null;
-            /** @description ISO 3166-1 alpha-2 code. Omitted, it is inferred from the phone, else the timezone. */
-            country?: string | null;
-            /** @description BCP 47 tag (`fr`, `fr-CA`), stored canonical: the language the contact reads, and how merge tags format numbers, dates and money for them. */
-            locale?: string | null;
-            /** @description Named calendar dates, merged key by key; `null` removes one. A key held in `attributes` is refused with 400 `VALIDATION_ERROR` at `dates.<key>`: set it to `null` there in the same write to move it. */
-            dates?: components["schemas"]["ContactDatesInput"];
-            /** @description Custom attributes, merged key by key; `null` removes one. At most 50 keys and 16 KB. */
-            attributes?: {
-                [key: string]: unknown;
-            };
-            /** @description Consent on each channel, and how the contact agreed. */
-            consent?: components["schemas"]["SetContactConsentInput"];
-            /** @description Topic choices keyed by topic id, at most 50, as `PUT /v1/contacts/{id}/topics/{topicId}` sets them: `{ "subscribed": true }` for every channel, or `{ "channels": { "email": … } }` per channel. Each change is recorded in consent changes with this request; an unknown topic id refuses the whole write with `VALIDATION_ERROR` at `topics.<id>`. */
-            topics?: {
-                [key: string]: components["schemas"]["TopicChoiceInput"];
-            };
-            /** @description Names of lists to add the contact to, up to 20, matched without case; a list the workspace lacks is created. Adds only: the contact stays in the lists it is already in. */
-            lists?: string[];
-        } | {
-            externalId: string;
-        } | {
-            email: string;
-        } | {
-            phone: string;
-        };
-        UpdateContactInput: {
-            /** @description Your own id for the contact, up to 255 characters. Identify matches on it first. */
-            externalId?: string | null;
-            email?: string | null;
-            firstName?: string | null;
-            lastName?: string | null;
-            /** @description Phone number; normalised to E.164 (a leading `+` and country code). */
-            phone?: string | null;
-            /** @description IANA timezone, e.g. `Europe/London`; used for send-time scheduling. */
-            timezone?: string | null;
-            /** @description ISO 3166-1 alpha-2 code. Omitted, it is inferred from the phone, else the timezone. */
-            country?: string | null;
-            /** @description BCP 47 tag (`fr`, `fr-CA`), stored canonical: the language the contact reads, and how merge tags format numbers, dates and money for them. */
-            locale?: string | null;
-            /** @description Named calendar dates, merged key by key; `null` removes one. A key held in `attributes` is refused with 400 `VALIDATION_ERROR` at `dates.<key>`: set it to `null` there in the same write to move it. */
-            dates?: components["schemas"]["ContactDatesInput"];
-            /** @description Custom attributes, merged key by key; `null` removes one. At most 50 keys and 16 KB. */
-            attributes?: {
-                [key: string]: unknown;
-            };
-            /** @description Consent on each channel, and how the contact agreed. */
-            consent?: components["schemas"]["SetContactConsentInput"];
-        };
-        IdentifyContactsBatchInput: {
-            contacts: components["schemas"]["IdentifyContactInput"][];
-        };
-        DeleteContactsInput: {
-            contacts: components["schemas"]["ContactIdentifierInput"][];
-        };
-        MergeContactInput: {
-            /** @description The contact to keep, named one way; the contact in the path merges into it and is deleted. */
-            keep: components["schemas"]["ContactIdentifierInput"];
-        };
-        /**
-         * @description Why the address is blocked: `manual` (blocked by a person), `imported` (added through `addSuppressions`), `unsubscribed`, `bounced`, `complained` (marked as spam on marketing mail) or `complained_transactional` (marked as spam on a transactional message).
-         * @enum {string}
-         */
-        SuppressionReasonInput: "manual" | "imported" | "unsubscribed" | "bounced" | "complained" | "complained_transactional";
-        AddSuppressionsInput: {
-            /** @description Email addresses to block, up to 10,000; trimmed and lowercased. */
-            emails: string[];
-        };
-        DeleteSuppressionsInput: {
-            /** @description Email addresses to unblock, up to 100; trimmed and lowercased. */
-            emails: string[];
-        };
         TransactionalRecipientInput: {
             /**
              * Format: uuid
@@ -4479,6 +4810,9 @@ export interface components {
              * @description The recipient's address. An email send to an address no contact has creates a transactional-only contact; a push-only send needs an existing contact.
              */
             email: string;
+        } | {
+            /** @description The recipient's phone, in E.164 form. */
+            phone: string;
         };
         TransactionalPushInput: {
             /** @description The notification title (up to 100 characters). */
@@ -4504,7 +4838,7 @@ export interface components {
             data?: {
                 [key: string]: string;
             };
-            /** @description Up to 2 action buttons. */
+            /** @description Up to 2 action buttons. iPhones show them through a notification service extension. */
             buttons?: {
                 /** @description The button label. */
                 title: string;
@@ -4523,11 +4857,13 @@ export interface components {
             /** @description How long a provider keeps trying an offline device, up to 28 days; zero delivers now or never. Defaults to one day. */
             ttl?: components["schemas"]["DurationOrZeroInput"];
             /**
-             * @description `high` asks the push service to deliver promptly, even to a sleeping device; `normal` lets it wait for a good moment to save battery. Device settings and the app still decide whether and how it is shown. Unset, a transactional push is `high` and any other `normal`.
+             * @description How urgently to deliver: `high` (the default) or `normal`.
              * @enum {string}
              */
             urgency?: "high" | "normal";
-            /** @description Fields that differ on one platform, each replacing the shared one there (a whole `data` map, not merged key by key). On iOS and Android `actionUrl` may be an app link such as `myapp://orders`; the shared one and the web one must be HTTPS. */
+            /** @description The title and body in other languages, keyed by language tag. */
+            translations?: components["schemas"]["PushTranslationsInput"];
+            /** @description Fields that differ on one platform, each replacing the shared one there. */
             overrides?: {
                 /** @description Replaces shared fields on iOS. */
                 ios?: {
@@ -4550,7 +4886,7 @@ export interface components {
                     data?: {
                         [key: string]: string;
                     };
-                    /** @description Up to 2 action buttons. */
+                    /** @description Up to 2 action buttons. iPhones show them through a notification service extension. */
                     buttons?: {
                         /** @description The button label. */
                         title: string;
@@ -4569,7 +4905,7 @@ export interface components {
                     /** @description How long a provider keeps trying an offline device, up to 28 days; zero delivers now or never. Defaults to one day. */
                     ttl?: components["schemas"]["DurationOrZeroInput"];
                     /**
-                     * @description `high` asks the push service to deliver promptly, even to a sleeping device; `normal` lets it wait for a good moment to save battery. Device settings and the app still decide whether and how it is shown. Unset, a transactional push is `high` and any other `normal`.
+                     * @description How urgently to deliver: `high` (the default) or `normal`.
                      * @enum {string}
                      */
                     urgency?: "high" | "normal";
@@ -4602,7 +4938,7 @@ export interface components {
                     data?: {
                         [key: string]: string;
                     };
-                    /** @description Up to 2 action buttons. */
+                    /** @description Up to 2 action buttons. iPhones show them through a notification service extension. */
                     buttons?: {
                         /** @description The button label. */
                         title: string;
@@ -4621,11 +4957,11 @@ export interface components {
                     /** @description How long a provider keeps trying an offline device, up to 28 days; zero delivers now or never. Defaults to one day. */
                     ttl?: components["schemas"]["DurationOrZeroInput"];
                     /**
-                     * @description `high` asks the push service to deliver promptly, even to a sleeping device; `normal` lets it wait for a good moment to save battery. Device settings and the app still decide whether and how it is shown. Unset, a transactional push is `high` and any other `normal`.
+                     * @description How urgently to deliver: `high` (the default) or `normal`.
                      * @enum {string}
                      */
                     urgency?: "high" | "normal";
-                    /** @description The Android notification channel to post in, which the app creates; it sets the sound and importance a person can tune, e.g. one for offers and one for orders. */
+                    /** @description The Android notification channel to post in. */
                     channelId?: string;
                 };
                 /** @description Replaces shared fields on web. */
@@ -4653,7 +4989,7 @@ export interface components {
                     data?: {
                         [key: string]: string;
                     };
-                    /** @description Up to 2 action buttons. */
+                    /** @description Up to 2 action buttons. iPhones show them through a notification service extension. */
                     buttons?: {
                         /** @description The button label. */
                         title: string;
@@ -4672,7 +5008,7 @@ export interface components {
                     /** @description How long a provider keeps trying an offline device, up to 28 days; zero delivers now or never. Defaults to one day. */
                     ttl?: components["schemas"]["DurationOrZeroInput"];
                     /**
-                     * @description `high` asks the push service to deliver promptly, even to a sleeping device; `normal` lets it wait for a good moment to save battery. Device settings and the app still decide whether and how it is shown. Unset, a transactional push is `high` and any other `normal`.
+                     * @description How urgently to deliver: `high` (the default) or `normal`.
                      * @enum {string}
                      */
                     urgency?: "high" | "normal";
@@ -4716,11 +5052,11 @@ export interface components {
         SendTransactionalInput: {
             /** @description Who receives it. */
             to: components["schemas"]["TransactionalRecipientInput"];
-            /** @description Values the content reads as `{{ data.<key> }}`: a stored template, inline email and the push `title` and `body` alike. */
+            /** @description Values the content reads as `{{ data.<key> }}`: a stored template, inline email, the push `title` and `body` and the SMS `body` alike. */
             data?: {
                 [key: string]: unknown;
             };
-            /** @description Set when the message carries a secret (a reset link, a one-time code): its content is kept only while the message is queued or sending, and removed once sending finishes, whatever the workspace's retention says. */
+            /** @description Set when the message carries a secret. */
             sensitive?: boolean;
             /** @description Your own reference for this send, echoed on its webhooks and its read. */
             correlationId?: string;
@@ -4728,6 +5064,8 @@ export interface components {
             email?: {
                 /** @description The template's alias, such as `password-reset`, or its id. */
                 template: string;
+                /** @description Which of the template's translations to send, by language tag. */
+                language?: string;
                 /** @description The subject line. Merge tags are allowed. */
                 subject?: string;
                 /** @description Shown by inboxes after the subject. Merge tags are allowed; keep it near 100 characters. */
@@ -4745,7 +5083,7 @@ export interface components {
                 threading?: components["schemas"]["EmailThreadingInput"];
                 /** @description Open and click tracking; off unless asked for. Contacts whose `country` is in the EEA or the UK are never tracked. */
                 tracking?: components["schemas"]["TransactionalEmailTrackingInput"];
-                /** @description Addresses that get a copy and are shown in its `Cc` line. Each goes as its own message, with its own bounces and complaints, and counts as one email. Up to 14 across `cc` and `bcc`. */
+                /** @description Addresses that get a copy, shown in its `Cc` line. */
                 cc?: string[];
                 /** @description Addresses that get a copy without being shown to anyone. Sent and counted as `cc` is. */
                 bcc?: string[];
@@ -4771,22 +5109,24 @@ export interface components {
                 threading?: components["schemas"]["EmailThreadingInput"];
                 /** @description Open and click tracking; off unless asked for. Contacts whose `country` is in the EEA or the UK are never tracked. */
                 tracking?: components["schemas"]["TransactionalEmailTrackingInput"];
-                /** @description Addresses that get a copy and are shown in its `Cc` line. Each goes as its own message, with its own bounces and complaints, and counts as one email. Up to 14 across `cc` and `bcc`. */
+                /** @description Addresses that get a copy, shown in its `Cc` line. */
                 cc?: string[];
                 /** @description Addresses that get a copy without being shown to anyone. Sent and counted as `cc` is. */
                 bcc?: string[];
-                /** @description Set to `false` for HTML that is already finished: `{{` then goes out exactly as written, and nothing is checked or filled in. `{{unsubscribe_url}}` and `{{web_version_url}}` still work. Defaults to `true`. */
+                /** @description Set to `false` for HTML that is already finished. */
                 mergeTags?: boolean;
             };
-            /** @description A push notification to the contact's devices. Give `push`, `email`, or both. */
+            /** @description A push notification to the contact's devices. Give `email`, `push`, `sms`, or several. */
             push?: components["schemas"]["TransactionalPushInput"];
+            /** @description A text message to the contact's phone, from the workspace's connected SMS provider. */
+            sms?: components["schemas"]["TransactionalSmsContentInput"];
             /**
              * Format: date-time
-             * @description When to send, up to 90 days ahead, with its UTC offset. Suppression and push reachability are checked when the request is accepted and again when it goes. A `fallbackOrder` fallback keeps this time but goes only after the message before it fails, is skipped or bounces.
+             * @description When to send, up to 90 days ahead, with its UTC offset.
              */
             sendAt?: string;
-            /** @description With both `push` and `email`, each once, in the order to try them: the first the contact can receive is sent, and the next only if it fails, is skipped or bounces. Left out, each channel the contact can receive is sent. */
-            fallbackOrder?: ("email" | "push")[];
+            /** @description The channels to try, each once, in order. */
+            fallbackOrder?: ("email" | "push" | "sms")[];
         };
         SendTransactionalMessagesBatchInput: {
             messages: {
@@ -4794,6 +5134,185 @@ export interface components {
                 idempotencyKey?: string;
                 message: components["schemas"]["SendTransactionalInput"];
             }[];
+        };
+        ConsentStatementInput: {
+            /**
+             * @description The legal basis the contacts agreed under.
+             * @enum {string}
+             */
+            basis: "opted_in" | "existing_customer";
+            /** @description Where and how they agreed, e.g. "Checkout opt-in on shop.example.com". */
+            evidence: string;
+            /**
+             * Format: date-time
+             * @description When they agreed, if before now: a signup imported or synced later. Omitted, it is when Kirora records the grant.
+             */
+            consentedAt?: string;
+            /** @description The words they agreed to, e.g. the checkbox label they ticked. */
+            wording?: string;
+        };
+        SetContactConsentInput: {
+            /** @description Consent to email. Omitted, the current value is kept. */
+            email?: boolean;
+            /** @description Consent to push. Omitted, the current value is kept. */
+            push?: boolean;
+            /** @description Consent to marketing SMS; omitted, the current value is kept. */
+            sms?: boolean;
+            /** @description How the contact agreed, recorded as the proof of any consent this request grants. */
+            statement?: components["schemas"]["ConsentStatementInput"];
+        };
+        TopicChoiceInput: {
+            /** @description Join (true) or leave (false) the topic on every channel; it clears each channel's own choice. */
+            subscribed?: boolean;
+            /** @description One channel's choice each, applied after `subscribed`; a channel left out keeps its choice. */
+            channels?: {
+                [key: string]: boolean;
+            };
+        };
+        IdentifyContactInput: {
+            /** @description Your own id for the contact, up to 255 characters. Identify matches on it first. */
+            externalId: (string | null) & string;
+            email?: string | null;
+            firstName?: string | null;
+            lastName?: string | null;
+            /** @description Phone number; normalised to E.164 (a leading `+` and country code). */
+            phone?: string | null;
+            /** @description IANA timezone, e.g. `Europe/London`; used for send-time scheduling. */
+            timezone?: string | null;
+            /** @description ISO 3166-1 alpha-2 code. Omitted, it is inferred from the phone, else the timezone. */
+            country?: string | null;
+            /** @description BCP 47 tag (`fr`, `fr-CA`), stored canonical: the language the contact reads, and how merge tags format numbers, dates and money for them. */
+            locale?: string | null;
+            /** @description Named calendar dates, merged key by key; `null` removes one. */
+            dates?: components["schemas"]["ContactDatesInput"];
+            /** @description Custom attributes, merged key by key; `null` removes one. At most 50 keys and 16 KB. */
+            attributes?: {
+                [key: string]: unknown;
+            };
+            /** @description Consent on each channel, and how the contact agreed. */
+            consent?: components["schemas"]["SetContactConsentInput"];
+            /** @description Topic choices keyed by topic id, set as `PUT /v1/contacts/{id}/topics/{topicId}` sets them. */
+            topics?: {
+                [key: string]: components["schemas"]["TopicChoiceInput"];
+            };
+            /** @description Names of lists to add the contact to, matched without case; a list the workspace lacks is created. */
+            lists?: string[];
+        } | {
+            /** @description Your own id for the contact, up to 255 characters. Identify matches on it first. */
+            externalId?: string | null;
+            email: (string | null) & string;
+            firstName?: string | null;
+            lastName?: string | null;
+            /** @description Phone number; normalised to E.164 (a leading `+` and country code). */
+            phone?: string | null;
+            /** @description IANA timezone, e.g. `Europe/London`; used for send-time scheduling. */
+            timezone?: string | null;
+            /** @description ISO 3166-1 alpha-2 code. Omitted, it is inferred from the phone, else the timezone. */
+            country?: string | null;
+            /** @description BCP 47 tag (`fr`, `fr-CA`), stored canonical: the language the contact reads, and how merge tags format numbers, dates and money for them. */
+            locale?: string | null;
+            /** @description Named calendar dates, merged key by key; `null` removes one. */
+            dates?: components["schemas"]["ContactDatesInput"];
+            /** @description Custom attributes, merged key by key; `null` removes one. At most 50 keys and 16 KB. */
+            attributes?: {
+                [key: string]: unknown;
+            };
+            /** @description Consent on each channel, and how the contact agreed. */
+            consent?: components["schemas"]["SetContactConsentInput"];
+            /** @description Topic choices keyed by topic id, set as `PUT /v1/contacts/{id}/topics/{topicId}` sets them. */
+            topics?: {
+                [key: string]: components["schemas"]["TopicChoiceInput"];
+            };
+            /** @description Names of lists to add the contact to, matched without case; a list the workspace lacks is created. */
+            lists?: string[];
+        } | {
+            /** @description Your own id for the contact, up to 255 characters. Identify matches on it first. */
+            externalId?: string | null;
+            email?: string | null;
+            firstName?: string | null;
+            lastName?: string | null;
+            /** @description Phone number; normalised to E.164 (a leading `+` and country code). */
+            phone: (string | null) & string;
+            /** @description IANA timezone, e.g. `Europe/London`; used for send-time scheduling. */
+            timezone?: string | null;
+            /** @description ISO 3166-1 alpha-2 code. Omitted, it is inferred from the phone, else the timezone. */
+            country?: string | null;
+            /** @description BCP 47 tag (`fr`, `fr-CA`), stored canonical: the language the contact reads, and how merge tags format numbers, dates and money for them. */
+            locale?: string | null;
+            /** @description Named calendar dates, merged key by key; `null` removes one. */
+            dates?: components["schemas"]["ContactDatesInput"];
+            /** @description Custom attributes, merged key by key; `null` removes one. At most 50 keys and 16 KB. */
+            attributes?: {
+                [key: string]: unknown;
+            };
+            /** @description Consent on each channel, and how the contact agreed. */
+            consent?: components["schemas"]["SetContactConsentInput"];
+            /** @description Topic choices keyed by topic id, set as `PUT /v1/contacts/{id}/topics/{topicId}` sets them. */
+            topics?: {
+                [key: string]: components["schemas"]["TopicChoiceInput"];
+            };
+            /** @description Names of lists to add the contact to, matched without case; a list the workspace lacks is created. */
+            lists?: string[];
+        };
+        UpdateContactInput: {
+            /** @description Your own id for the contact, up to 255 characters. Identify matches on it first. */
+            externalId?: string | null;
+            email?: string | null;
+            firstName?: string | null;
+            lastName?: string | null;
+            /** @description Phone number; normalised to E.164 (a leading `+` and country code). */
+            phone?: string | null;
+            /** @description IANA timezone, e.g. `Europe/London`; used for send-time scheduling. */
+            timezone?: string | null;
+            /** @description ISO 3166-1 alpha-2 code. Omitted, it is inferred from the phone, else the timezone. */
+            country?: string | null;
+            /** @description BCP 47 tag (`fr`, `fr-CA`), stored canonical: the language the contact reads, and how merge tags format numbers, dates and money for them. */
+            locale?: string | null;
+            /** @description Named calendar dates, merged key by key; `null` removes one. */
+            dates?: components["schemas"]["ContactDatesInput"];
+            /** @description Custom attributes, merged key by key; `null` removes one. At most 50 keys and 16 KB. */
+            attributes?: {
+                [key: string]: unknown;
+            };
+            /** @description Consent on each channel, and how the contact agreed. */
+            consent?: components["schemas"]["SetContactConsentInput"];
+        };
+        IdentifyContactsBatchInput: {
+            contacts: components["schemas"]["IdentifyContactInput"][];
+        };
+        DeleteContactsInput: {
+            contacts: components["schemas"]["ContactIdentifierInput"][];
+        };
+        MergeContactInput: {
+            /** @description The contact to keep, named one way; the contact in the path merges into it and is deleted. */
+            keep: components["schemas"]["ContactIdentifierInput"];
+        };
+        /**
+         * @description Why the address is blocked.
+         * @enum {string}
+         */
+        SuppressionReasonInput: "manual" | "imported" | "unsubscribed" | "bounced" | "complained" | "complained_transactional";
+        AddSuppressionsInput: {
+            /** @description Email addresses to block, up to 10,000; trimmed and lowercased. */
+            emails: string[];
+            /** @description Phones to block from SMS, up to 10,000, in E.164; trimmed. */
+            phones?: string[];
+        } | {
+            /** @description Email addresses to block, up to 10,000; trimmed and lowercased. */
+            emails?: string[];
+            /** @description Phones to block from SMS, up to 10,000, in E.164; trimmed. */
+            phones: string[];
+        };
+        DeleteSuppressionsInput: {
+            /** @description Email addresses to unblock, up to 100; trimmed and lowercased. */
+            emails: string[];
+            /** @description Phones to unblock from SMS, up to 100, in E.164. */
+            phones?: string[];
+        } | {
+            /** @description Email addresses to unblock, up to 100; trimmed and lowercased. */
+            emails?: string[];
+            /** @description Phones to unblock from SMS, up to 100, in E.164. */
+            phones: string[];
         };
         SetContactTopicInput: {
             /** @description Join (true) or leave (false) the topic on every channel; it clears each channel's own choice. */
@@ -4813,14 +5332,22 @@ export interface components {
             pushAppId: string;
             /** @description Your own stable id for the device; registering it again updates it. */
             externalInstallationId: string;
+            /** @description The app's version string, such as `2.4.0`. Not sent from the web. */
+            appVersion?: string;
+            /** @description The operating system version, such as `17.4.1`. Not sent from the web. */
+            osVersion?: string;
+            /** @description The device's language, a BCP 47 tag such as `en-GB`; extensions (`-u-…`) are dropped. */
+            locale?: string;
+            /** @description The device's IANA time zone, such as `Europe/London`. */
+            timezone?: string;
             /**
              * @description Whether the user allowed notifications; only `granted` devices receive.
              * @enum {string}
              */
             permission: "granted" | "denied";
             /** @enum {string} */
-            targetKind: "apns_token" | "fcm_token";
-            /** @description The device token from APNs or FCM. */
+            targetKind: "apns_token" | "fcm_token" | "firebase_installation_id";
+            /** @description The APNs device token, the FCM registration token, or the Firebase installation ID that Firebase Messaging's `register()` reports. */
             target: string;
         } | {
             /**
@@ -4830,6 +5357,14 @@ export interface components {
             pushAppId: string;
             /** @description Your own stable id for the device; registering it again updates it. */
             externalInstallationId: string;
+            /** @description The app's version string, such as `2.4.0`. Not sent from the web. */
+            appVersion?: string;
+            /** @description The operating system version, such as `17.4.1`. Not sent from the web. */
+            osVersion?: string;
+            /** @description The device's language, a BCP 47 tag such as `en-GB`; extensions (`-u-…`) are dropped. */
+            locale?: string;
+            /** @description The device's IANA time zone, such as `Europe/London`. */
+            timezone?: string;
             /**
              * @description Whether the user allowed notifications; only `granted` devices receive.
              * @enum {string}
@@ -4862,6 +5397,14 @@ export interface components {
             pushAppId: string;
             /** @description Your own stable id for the device; registering it again updates it. */
             externalInstallationId: string;
+            /** @description The app's version string, such as `2.4.0`. Not sent from the web. */
+            appVersion?: string;
+            /** @description The operating system version, such as `17.4.1`. Not sent from the web. */
+            osVersion?: string;
+            /** @description The device's language, a BCP 47 tag such as `en-GB`; extensions (`-u-…`) are dropped. */
+            locale?: string;
+            /** @description The device's IANA time zone, such as `Europe/London`. */
+            timezone?: string;
             /** @constant */
             permission: "denied";
             /**
@@ -4878,6 +5421,8 @@ export interface components {
             country: string;
             /** @description IANA timezone, such as `Europe/Berlin`. */
             timezone?: string;
+            /** @description ISO 4217, the currency the tenant prices in; its revenue totals convert into it. Omitted: the country's. */
+            currency?: string;
             /** @description The business's website. */
             website?: string | null;
             /** @description What the workspace sends. */
@@ -4891,6 +5436,8 @@ export interface components {
             country?: string;
             /** @description IANA timezone, such as `Europe/Berlin`. */
             timezone?: string;
+            /** @description ISO 4217; changing it reconverts every revenue total. */
+            currency?: string;
             /** @description The business's website. */
             website?: string | null;
             /** @description What the workspace sends. */
@@ -4912,6 +5459,12 @@ export interface components {
              */
             testSendTo?: string[];
         };
+        Money: {
+            /** @description The currency, an ISO 4217 code; null when none was named. */
+            currency: string | null;
+            /** @description The amount in that currency. */
+            value: number;
+        };
         Duration: {
             value: number;
             /** @enum {string} */
@@ -4929,11 +5482,11 @@ export interface components {
             /** @description `attributes.<key>`, e.g. `attributes.plan`. */
             field: string;
             /**
-             * @description How to compare. Text comparisons (`equals`, `notEquals`, `contains`, `notContains`, `startsWith`, `in`) ignore case and accents ("jose" matches "José"). `notEquals` and `notContains` also match contacts without the value. Date operators (`before`, `after`, `withinLastDays`, `moreThanDaysAgo`) compare as dates and times in UTC: a stored ISO-8601 date is the start of that day, `before` means earlier than the given day and `after` later than it, and a value that is not an ISO-8601 date or date and time never matches. `inNextDays` is a date from today to that many days ahead. `anniversaryInNextDays` (0 = today) and `anniversaryThisMonth` ignore the year, so they suit birthdays, and also read a yearless `--MM-DD`; a 29 February counts on 28 February in other years. Days are UTC days; these three are for attributes and dates, not contact fields.
+             * @description How to compare the contact's value.
              * @enum {string}
              */
             operator: "equals" | "notEquals" | "contains" | "notContains" | "startsWith" | "exists" | "notExists" | "before" | "after" | "gt" | "gte" | "lt" | "lte" | "in" | "withinLastDays" | "moreThanDaysAgo" | "inNextDays" | "anniversaryInNextDays" | "anniversaryThisMonth";
-            /** @description What to compare with, always as text: `"pro"`, `"3"`, `"true"`. Equality compares the stored value as text, so a stored 5 matches `"5"`. An ISO date for `before` and `after`; a number for `gt`, `gte`, `lt` and `lte`; a whole number of days (1 to 3650) for `withinLastDays`, `moreThanDaysAgo` and `inNextDays`, and 0 to 365 for `anniversaryInNextDays`. Omit for `in`, `exists`, `notExists` and `anniversaryThisMonth`. */
+            /** @description What to compare with, always as text: `"pro"`, `"3"`, `"true"`. */
             value?: string;
             /** @description For `in` only: up to 100 values, each as text, any of which matches. */
             values?: string[];
@@ -4943,22 +5496,16 @@ export interface components {
             /** @constant */
             type: "contact";
             /**
-             * @description The contact column to test. Each takes these operators, and is refused with others: `email`: equals, notEquals, contains, startsWith, exists, notExists, in; `firstName`: equals, notEquals, contains, startsWith, exists, notExists, in; `lastName`: equals, notEquals, contains, startsWith, exists, notExists, in; `phone`: equals, notEquals, contains, startsWith, exists, notExists, in; `timezone`: equals, notEquals, contains, startsWith, exists, notExists, in; `externalId`: equals, notEquals, contains, startsWith, exists, notExists, in; `consent.email`: equals; `consent.push`: equals; `country`: equals, notEquals, in, exists, notExists; `locale`: equals, notEquals, startsWith, in, exists, notExists; `createdAt`: before, after, withinLastDays, moreThanDaysAgo; `rfmGroup`: equals, notEquals, in, exists, notExists; `rfmRecency`: equals, notEquals, in, exists, notExists, gt, gte, lt, lte; `rfmFrequency`: equals, notEquals, in, exists, notExists, gt, gte, lt, lte; `rfmMonetary`: equals, notEquals, in, exists, notExists, gt, gte, lt, lte; `purchaseCount`: equals, gt, gte, lt, lte; `totalSpent`: equals, gt, gte, lt, lte; `lastPurchasedAt`: before, after, withinLastDays, moreThanDaysAgo, exists, notExists; `daysBetweenPurchases`: gt, gte, lt, lte, exists, notExists; `purchaseOverdueRatio`: gt, gte, lt, lte, exists, notExists; `purchaseCycleStatus`: equals, notEquals, in, exists, notExists. `phone` holds +country numbers: write `equals`, `notEquals` and `in` values with their country code. Consent takes `"true"` or `"false"`.
-             *
-             *     Purchases: `purchaseCount`, `totalSpent` (in the main currency) and `lastPurchasedAt` are a customer's totals of the workspace's purchase event (`purchaseEvent` in workspace settings: an order, a paid invoice, a booking), recomputed daily; the contact's stored `totalSpent` is null when the workspace's purchases carry no amount. In comparisons on `purchaseCount` and `totalSpent` a missing count or spend is 0, so someone who never purchased has 0 purchases and 0 spent.
-             *
-             *     RFM: `rfmGroup` and its scores `rfmRecency`, `rfmFrequency` and `rfmMonetary` (monetary value: how much they spend) come from the same daily pass. A score is a whole number from 1 to 5, written as text (`"5"`; `values` of them for `in`), 5 being the most recent, most frequent or highest spending; any other value is refused with 400. Someone who never purchased has no `rfmGroup` or scores: on those four fields they match only `notExists` and `notEquals`. So `rfmRecency` `notEquals` 5 includes everyone who never purchased; add an `exists` rule on the same field to leave them out (bought, but not recently).
-             *
-             *     Purchase cycle: `daysBetweenPurchases` is a regular buyer's usual (median) days between purchase days; `purchaseOverdueRatio` the days since their last purchase over that (1.5 is half a cycle late), worked out when the rule runs; `purchaseCycleStatus` its label: `overdue` from 1.5×, `lapsed` from 2×, `dormant` from 3×, else `on_track`. Only a contact with 4 or more purchase days and a regular pattern has them: anyone else matches only `notExists` and `notEquals`, and is never called overdue. These three are on plans that include Kiro: elsewhere a rule on them is refused with 403 `PLAN_FEATURE_UNAVAILABLE`.
+             * @description The contact column to test; each takes its own operators.
              * @enum {string}
              */
-            field: "email" | "firstName" | "lastName" | "phone" | "timezone" | "externalId" | "consent.email" | "consent.push" | "country" | "locale" | "createdAt" | "rfmGroup" | "rfmRecency" | "rfmFrequency" | "rfmMonetary" | "purchaseCount" | "totalSpent" | "lastPurchasedAt" | "daysBetweenPurchases" | "purchaseOverdueRatio" | "purchaseCycleStatus";
+            field: "email" | "firstName" | "lastName" | "phone" | "timezone" | "externalId" | "consent.email" | "consent.push" | "consent.sms" | "country" | "locale" | "createdAt" | "recordSource" | "recordSourceId" | "rfmGroup" | "rfmRecency" | "rfmFrequency" | "rfmMonetary" | "purchaseCount" | "totalSpent" | "lastPurchasedAt" | "daysBetweenPurchases" | "purchaseOverdueRatio" | "purchaseCycleStatus";
             /**
-             * @description How to compare. Text comparisons (`equals`, `notEquals`, `contains`, `notContains`, `startsWith`, `in`) ignore case and accents ("jose" matches "José"). `notEquals` and `notContains` also match contacts without the value. Date operators (`before`, `after`, `withinLastDays`, `moreThanDaysAgo`) compare as dates and times in UTC: a stored ISO-8601 date is the start of that day, `before` means earlier than the given day and `after` later than it, and a value that is not an ISO-8601 date or date and time never matches. `inNextDays` is a date from today to that many days ahead. `anniversaryInNextDays` (0 = today) and `anniversaryThisMonth` ignore the year, so they suit birthdays, and also read a yearless `--MM-DD`; a 29 February counts on 28 February in other years. Days are UTC days; these three are for attributes and dates, not contact fields.
+             * @description How to compare the contact's value.
              * @enum {string}
              */
             operator: "equals" | "notEquals" | "contains" | "notContains" | "startsWith" | "exists" | "notExists" | "before" | "after" | "gt" | "gte" | "lt" | "lte" | "in" | "withinLastDays" | "moreThanDaysAgo" | "inNextDays" | "anniversaryInNextDays" | "anniversaryThisMonth";
-            /** @description What to compare with, always as text: `"pro"`, `"3"`, `"true"`. Equality compares the stored value as text, so a stored 5 matches `"5"`. An ISO date for `before` and `after`; a number for `gt`, `gte`, `lt` and `lte`; a whole number of days (1 to 3650) for `withinLastDays`, `moreThanDaysAgo` and `inNextDays`, and 0 to 365 for `anniversaryInNextDays`. Omit for `in`, `exists`, `notExists` and `anniversaryThisMonth`. */
+            /** @description What to compare with, always as text: `"pro"`, `"3"`, `"true"`. */
             value?: string;
             /** @description For `in` only: up to 100 values, each as text, any of which matches. */
             values?: string[];
@@ -4987,11 +5534,11 @@ export interface components {
                 /** @description The event property key. */
                 property: string;
                 /**
-                 * @description `notEquals` also matches an event without the property. `equals` and `notEquals` ignore case and accents in text. The date operators read the property as a date, as attribute conditions do: UTC days, an ISO-8601 date is the start of that day, and a property that is missing or not an ISO-8601 date or date and time never matches. They read the property's own date; `within` limits when the event happened. Membership moves with the calendar: a contact enters when the date comes into range, with no new event, and a journey triggered by entering the segment then starts for them.
+                 * @description How an event property is compared; `notEquals` also matches an event without the property.
                  * @enum {string}
                  */
                 operator: "equals" | "notEquals" | "gt" | "gte" | "lt" | "lte" | "before" | "after" | "withinLastDays" | "moreThanDaysAgo" | "inNextDays";
-                /** @description What to compare with, as text: as for the other operators, an ISO date for `before` and `after`, and a whole number of days, `"1"` to `"3650"`, for `withinLastDays`, `moreThanDaysAgo` and `inNextDays`. */
+                /** @description What to compare with, as text. */
                 value: string;
             }[];
         };
@@ -5000,10 +5547,10 @@ export interface components {
             /** @constant */
             type: "activity";
             /**
-             * @description `notOpened` and `notClicked`: sent, and not opened or clicked. Opens include machine opens (see `openedByMachine`).
+             * @description What the contact did with the message: `notOpened` and `notClicked` mean sent, and not opened or clicked.
              * @enum {string}
              */
-            activity: "sent" | "notSent" | "opened" | "clicked" | "notOpened" | "notClicked" | "bounced";
+            activity: "sent" | "notSent" | "opened" | "clicked" | "notOpened" | "notClicked" | "bounced" | "replied";
             /** @description How many messages had this activity; defaults to at least one. Not with `notSent`. */
             count?: {
                 /**
@@ -5019,7 +5566,7 @@ export interface components {
              * @description Only messages on this channel (opened a push, not an email); any when left out.
              * @enum {string}
              */
-            channel?: "email" | "push";
+            channel?: "email" | "push" | "sms";
             /**
              * Format: uuid
              * @description Only messages of this campaign.
@@ -5032,8 +5579,17 @@ export interface components {
             tagId?: string;
             /** @description Inside a journey only: the message sent by the step with this id in the contact's current enrollment. Matches nobody outside a journey. */
             journeyStepId?: string;
-            /** @description Only activity from the last `within`. For `notOpened` and `notClicked` it is a waiting time instead: only messages sent at least this long ago count, so each has had that long to be opened or clicked. */
+            /** @description Only activity from the last `within`. */
             within?: components["schemas"]["Duration"];
+        };
+        VersionComparison: {
+            /**
+             * @description `lt`: older than `version`; `gte`: this version or newer; `equals`: this one.
+             * @enum {string}
+             */
+            operator: "lt" | "gte" | "equals";
+            /** @description Up to four dotted numbers. Trailing zeros do not count: `17` equals `17.0`. */
+            version: string;
         };
         /** Push installation */
         InstallationCondition: {
@@ -5054,12 +5610,18 @@ export interface components {
              * @enum {string}
              */
             platform?: "ios" | "android" | "web";
+            /** @description Only devices set to this language, as the device last reported it. */
+            locale?: string;
+            /** @description Only devices whose app version, as last reported, compares so. */
+            appVersion?: components["schemas"]["VersionComparison"];
+            /** @description Only devices whose operating system version, as last reported, compares so (`17.4` for iOS 17.4, `14` for Android 14). Devices that reported none never match. */
+            osVersion?: components["schemas"]["VersionComparison"];
         };
         /** List membership */
         ListCondition: {
             /** @constant */
             type: "list";
-            /** @description One list or several: with `member: true` in any of them, with `false` in none of them. Each must be one of the workspace's lists when the rules are saved. */
+            /** @description One list or several: with `member: true` in any of them, with `false` in none of them. */
             listIds: string[];
             /** @description True for in the lists, false for not in them. */
             member: boolean;
@@ -5086,7 +5648,7 @@ export interface components {
              * @description Reads the contact's choice for this channel, which overrides their topic-wide choice. Without it, the rule reads the topic-wide choice, which a contact's `subscribed` shows.
              * @enum {string}
              */
-            channel?: "email" | "push";
+            channel?: "email" | "push" | "sms";
             /** @description True for contacts the topic reaches, false for those it does not. */
             subscribed: boolean;
         };
@@ -5104,42 +5666,8 @@ export interface components {
             /** @description At least one rule or nested group must match. */
             any: ((components["schemas"]["AttributeCondition"] | components["schemas"]["ContactFieldCondition"] | components["schemas"]["EventCondition"] | components["schemas"]["ActivityCondition"] | components["schemas"]["InstallationCondition"] | components["schemas"]["ListCondition"] | components["schemas"]["SegmentCondition"] | components["schemas"]["TopicCondition"]) | components["schemas"]["SegmentRuleGroup"])[];
         };
-        FieldError: {
-            /**
-             * @description The part of the request the field is in, when known.
-             * @enum {string}
-             */
-            in?: "body" | "query" | "params" | "headers";
-            /** @description Dotted path to the field (`blocks.0.text`); empty for the whole part. */
-            field: string;
-            /** @description The rule that failed (`too_big`, `invalid_type`, `custom`, …). */
-            code?: string;
-            /** @description Plain words, meant to be shown beside the field. */
-            message: string;
-            /** @description The bound a `too_small` rule set. */
-            minimum?: number;
-            /** @description The bound a `too_big` rule set. */
-            maximum?: number;
-        };
         /** @enum {string} */
-        ErrorCode: "BAD_REQUEST" | "ALREADY_EXISTS" | "CONFLICT" | "IN_USE" | "FORBIDDEN" | "SCOPE_MISSING" | "AGENT_KEY_REFUSED" | "INTERNAL_ERROR" | "NOT_FOUND" | "METHOD_NOT_ALLOWED" | "PAYLOAD_TOO_LARGE" | "UNSUPPORTED_MEDIA_TYPE" | "RATE_LIMITED" | "REVISION_CONFLICT" | "SERVICE_UNAVAILABLE" | "UNAUTHORIZED" | "VALIDATION_ERROR" | "API_KEY_IP_NOT_ALLOWED" | "AGENT_CONFIRMATION_REQUIRED" | "EMBED_BUILDER_UNAVAILABLE" | "EMBED_ORIGIN_NOT_ALLOWED" | "WORKSPACE_SUSPENDED" | "WORKSPACE_DELETION_PENDING" | "CONTACT_SEND_IN_PROGRESS" | "EXPORT_UNAVAILABLE" | "NOTHING_TO_EXPORT" | "EVENT_NAME_LIMIT_REACHED" | "PLAN_LIMIT_REACHED" | "SENDING_REVIEW_REQUIRED" | "PLAN_FEATURE_UNAVAILABLE" | "CAMPAIGN_AUDIENCE_CONFLICT" | "EMPTY_AUDIENCE" | "DRAFT_INCOMPLETE" | "INVALID_SCHEDULE" | "UNSUPPORTED_CHANNEL" | "POSTAL_ADDRESS_MISSING" | "CONSENT_MISSING" | "SUPPRESSED" | "TOPIC_UNSUBSCRIBED" | "SIGNUP_BLOCKED" | "INVALID_SENDER_ADDRESS" | "SENDING_DOMAIN_DMARC_MISSING" | "SENDING_DOMAIN_IDENTITY_CONFLICT" | "TEST_SEND_OUTCOME_UNKNOWN" | "TEST_SEND_ROUTE_NOT_READY" | "TEST_SEND_UNAVAILABLE" | "SENDING_DOMAIN_UNVERIFIED" | "IDEMPOTENCY_KEY_REUSED" | "IDEMPOTENCY_KEY_IN_USE" | "IDEMPOTENCY_KEY_OUTCOME_UNKNOWN" | "CONTENT_NOT_RETAINED" | "RECIPIENT_EMAIL_MISSING" | "RECIPIENT_EMAIL_UNSUPPORTED" | "TEMPLATE_NOT_PUBLISHED" | "TEMPLATE_ENVELOPE_INCOMPLETE" | "PUSH_APP_NOT_READY" | "PUSH_DESTINATION_MISSING" | "FORM_CLOSED";
-        ApiError: {
-            error: {
-                code: components["schemas"]["ErrorCode"];
-                message: string;
-                /** @description Each field the request got wrong: on `VALIDATION_ERROR` and `DRAFT_INCOMPLETE`. */
-                errors?: components["schemas"]["FieldError"][];
-                /** @description What else the error carries, by `code`: see that code's description. */
-                details?: unknown;
-                requestId?: string;
-            };
-        };
-        CursorPaginationMeta: {
-            pagination: {
-                limit: number;
-                nextCursor: string | null;
-            };
-        };
+        Channel: "email" | "push" | "sms";
         ContactIdentifier: {
             /**
              * Format: uuid
@@ -5161,7 +5689,7 @@ export interface components {
         EmailBlockStyle: {
             /** @description Fill behind the block. */
             backgroundColor?: string | ("accent" | "canvas" | "accent-tint" | "canvas-tint");
-            /** @description A font id: one every client has (arial, verdana, georgia, tahoma, times-new-roman, courier-new), or a web font, which shows where the client loads it and falls back to a safe font elsewhere. Form themes use the same ids. */
+            /** @description A font id: one every client has, or a web font. */
             fontFamily?: components["schemas"]["EmailFont"];
             /** @description Text size in px, 12 to 72. */
             fontSize?: number;
@@ -5174,7 +5702,7 @@ export interface components {
                 bottom?: number;
                 left?: number;
             };
-            /** @description Space inside the block in px on phones (screens up to 620px), 0 to 100 per side; omitted sides keep the block's `padding` (or its default). Email apps that ignore mobile styles use `padding`. */
+            /** @description Space inside the block in px on phones (screens up to 620px), 0 to 100 per side. */
             mobilePadding?: {
                 top?: number;
                 right?: number;
@@ -5229,25 +5757,25 @@ export interface components {
             style?: components["schemas"]["EmailBlockStyle"];
             /** @description Show the block only to contacts these segment rules match, checked as each message is rendered. Omit to show it to everyone. */
             visibleIf?: components["schemas"]["SegmentRules"];
-            /** @description Show the block only when this value is present (not missing, empty or false), such as `data.vat` for a VAT row; checked as each message is rendered. */
+            /** @description Show the block only when this value is present, such as `data.vat`. */
             visibleIfPresent?: string;
             /**
-             * @description Show the block only on phones (screens up to 620px) or only on wider screens. Clients that ignore screen size show the desktop version, and so does plain text. Omit to show it everywhere.
+             * @description Show the block only on phones or only on wider screens. Omit to show it everywhere.
              * @enum {string}
              */
             showOn?: "mobile" | "desktop";
             /** @description The logo image's URL; without one, the brand kit's logo. */
             src?: string;
-            /** @description The logo's alt text. Without `src` or a brand kit logo, it shows as a wordmark in the heading font; gallery samples set it to `{{ org.name }}`. */
+            /** @description The logo's alt text. */
             alt?: string;
-            /** @description A share of the row ("100%", "66%", "50%"), or a fixed width from "16px" to "600px", such as "120px" for a logo. Never wider than the row. */
+            /** @description A share of the row ("100%", "50%"), or a fixed width from "16px" to "600px". */
             width?: ("100%" | "66%" | "50%") | string;
             /**
              * @description When unset, headings, text, buttons and boxed text start from the reading side (left, or right in a right-to-left language); other blocks centre.
              * @enum {string}
              */
             align?: "left" | "center" | "right";
-            /** @description Where it links: an `https:`, `http:`, `mailto:` or `tel:` address, or a merge tag. `https://` is added to a bare address such as `acme.com/setup`. A draft may hold anything; a button or video whose link is none of these cannot be published or sent. */
+            /** @description Where it links: an `https:`, `http:`, `mailto:` or `tel:` address, or a merge tag. */
             href?: string;
         } & {
             [key: string]: unknown;
@@ -5261,10 +5789,10 @@ export interface components {
             style?: components["schemas"]["EmailBlockStyle"];
             /** @description Show the block only to contacts these segment rules match, checked as each message is rendered. Omit to show it to everyone. */
             visibleIf?: components["schemas"]["SegmentRules"];
-            /** @description Show the block only when this value is present (not missing, empty or false), such as `data.vat` for a VAT row; checked as each message is rendered. */
+            /** @description Show the block only when this value is present, such as `data.vat`. */
             visibleIfPresent?: string;
             /**
-             * @description Show the block only on phones (screens up to 620px) or only on wider screens. Clients that ignore screen size show the desktop version, and so does plain text. Omit to show it everywhere.
+             * @description Show the block only on phones or only on wider screens. Omit to show it everywhere.
              * @enum {string}
              */
             showOn?: "mobile" | "desktop";
@@ -5290,10 +5818,10 @@ export interface components {
             style?: components["schemas"]["EmailBlockStyle"];
             /** @description Show the block only to contacts these segment rules match, checked as each message is rendered. Omit to show it to everyone. */
             visibleIf?: components["schemas"]["SegmentRules"];
-            /** @description Show the block only when this value is present (not missing, empty or false), such as `data.vat` for a VAT row; checked as each message is rendered. */
+            /** @description Show the block only when this value is present, such as `data.vat`. */
             visibleIfPresent?: string;
             /**
-             * @description Show the block only on phones (screens up to 620px) or only on wider screens. Clients that ignore screen size show the desktop version, and so does plain text. Omit to show it everywhere.
+             * @description Show the block only on phones or only on wider screens. Omit to show it everywhere.
              * @enum {string}
              */
             showOn?: "mobile" | "desktop";
@@ -5315,23 +5843,23 @@ export interface components {
             style?: components["schemas"]["EmailBlockStyle"];
             /** @description Show the block only to contacts these segment rules match, checked as each message is rendered. Omit to show it to everyone. */
             visibleIf?: components["schemas"]["SegmentRules"];
-            /** @description Show the block only when this value is present (not missing, empty or false), such as `data.vat` for a VAT row; checked as each message is rendered. */
+            /** @description Show the block only when this value is present, such as `data.vat`. */
             visibleIfPresent?: string;
             /**
-             * @description Show the block only on phones (screens up to 620px) or only on wider screens. Clients that ignore screen size show the desktop version, and so does plain text. Omit to show it everywhere.
+             * @description Show the block only on phones or only on wider screens. Omit to show it everywhere.
              * @enum {string}
              */
             showOn?: "mobile" | "desktop";
             src?: string;
             alt?: string;
-            /** @description A share of the row ("100%", "66%", "50%"), or a fixed width from "16px" to "600px", such as "120px" for a logo. Never wider than the row. */
+            /** @description A share of the row ("100%", "50%"), or a fixed width from "16px" to "600px". */
             width?: ("100%" | "66%" | "50%") | string;
             /**
              * @description When unset, headings, text, buttons and boxed text start from the reading side (left, or right in a right-to-left language); other blocks centre.
              * @enum {string}
              */
             align?: "left" | "center" | "right";
-            /** @description Where it links: an `https:`, `http:`, `mailto:` or `tel:` address, or a merge tag. `https://` is added to a bare address such as `acme.com/setup`. A draft may hold anything; a button or video whose link is none of these cannot be published or sent. */
+            /** @description Where it links: an `https:`, `http:`, `mailto:` or `tel:` address, or a merge tag. */
             href?: string;
         } & {
             [key: string]: unknown;
@@ -5345,15 +5873,15 @@ export interface components {
             style?: components["schemas"]["EmailBlockStyle"];
             /** @description Show the block only to contacts these segment rules match, checked as each message is rendered. Omit to show it to everyone. */
             visibleIf?: components["schemas"]["SegmentRules"];
-            /** @description Show the block only when this value is present (not missing, empty or false), such as `data.vat` for a VAT row; checked as each message is rendered. */
+            /** @description Show the block only when this value is present, such as `data.vat`. */
             visibleIfPresent?: string;
             /**
-             * @description Show the block only on phones (screens up to 620px) or only on wider screens. Clients that ignore screen size show the desktop version, and so does plain text. Omit to show it everywhere.
+             * @description Show the block only on phones or only on wider screens. Omit to show it everywhere.
              * @enum {string}
              */
             showOn?: "mobile" | "desktop";
             text?: string;
-            /** @description Where it links: an `https:`, `http:`, `mailto:` or `tel:` address, or a merge tag. `https://` is added to a bare address such as `acme.com/setup`. A draft may hold anything; a button or video whose link is none of these cannot be published or sent. */
+            /** @description Where it links: an `https:`, `http:`, `mailto:` or `tel:` address, or a merge tag. */
             href?: string;
             /**
              * @description When unset, headings, text, buttons and boxed text start from the reading side (left, or right in a right-to-left language); other blocks centre.
@@ -5380,10 +5908,10 @@ export interface components {
             style?: components["schemas"]["EmailBlockStyle"];
             /** @description Show the block only to contacts these segment rules match, checked as each message is rendered. Omit to show it to everyone. */
             visibleIf?: components["schemas"]["SegmentRules"];
-            /** @description Show the block only when this value is present (not missing, empty or false), such as `data.vat` for a VAT row; checked as each message is rendered. */
+            /** @description Show the block only when this value is present, such as `data.vat`. */
             visibleIfPresent?: string;
             /**
-             * @description Show the block only on phones (screens up to 620px) or only on wider screens. Clients that ignore screen size show the desktop version, and so does plain text. Omit to show it everywhere.
+             * @description Show the block only on phones or only on wider screens. Omit to show it everywhere.
              * @enum {string}
              */
             showOn?: "mobile" | "desktop";
@@ -5415,10 +5943,10 @@ export interface components {
             style?: components["schemas"]["EmailBlockStyle"];
             /** @description Show the block only to contacts these segment rules match, checked as each message is rendered. Omit to show it to everyone. */
             visibleIf?: components["schemas"]["SegmentRules"];
-            /** @description Show the block only when this value is present (not missing, empty or false), such as `data.vat` for a VAT row; checked as each message is rendered. */
+            /** @description Show the block only when this value is present, such as `data.vat`. */
             visibleIfPresent?: string;
             /**
-             * @description Show the block only on phones (screens up to 620px) or only on wider screens. Clients that ignore screen size show the desktop version, and so does plain text. Omit to show it everywhere.
+             * @description Show the block only on phones or only on wider screens. Omit to show it everywhere.
              * @enum {string}
              */
             showOn?: "mobile" | "desktop";
@@ -5436,14 +5964,14 @@ export interface components {
             style?: components["schemas"]["EmailBlockStyle"];
             /** @description Show the block only to contacts these segment rules match, checked as each message is rendered. Omit to show it to everyone. */
             visibleIf?: components["schemas"]["SegmentRules"];
-            /** @description Show the block only when this value is present (not missing, empty or false), such as `data.vat` for a VAT row; checked as each message is rendered. */
+            /** @description Show the block only when this value is present, such as `data.vat`. */
             visibleIfPresent?: string;
             /**
-             * @description Show the block only on phones (screens up to 620px) or only on wider screens. Clients that ignore screen size show the desktop version, and so does plain text. Omit to show it everywhere.
+             * @description Show the block only on phones or only on wider screens. Omit to show it everywhere.
              * @enum {string}
              */
             showOn?: "mobile" | "desktop";
-            /** @description Each column's share of the row in percent, left to right, one per column and adding up to 100, such as [33, 67]. Omit for equal columns. */
+            /** @description Each column's share of the row in percent, adding up to 100, such as [33, 67]. */
             widths?: number[];
             /**
              * @description Where shorter columns sit against the tallest one.
@@ -5466,14 +5994,14 @@ export interface components {
             style?: components["schemas"]["EmailBlockStyle"];
             /** @description Show the block only to contacts these segment rules match, checked as each message is rendered. Omit to show it to everyone. */
             visibleIf?: components["schemas"]["SegmentRules"];
-            /** @description Show the block only when this value is present (not missing, empty or false), such as `data.vat` for a VAT row; checked as each message is rendered. */
+            /** @description Show the block only when this value is present, such as `data.vat`. */
             visibleIfPresent?: string;
             /**
-             * @description Show the block only on phones (screens up to 620px) or only on wider screens. Clients that ignore screen size show the desktop version, and so does plain text. Omit to show it everywhere.
+             * @description Show the block only on phones or only on wider screens. Omit to show it everywhere.
              * @enum {string}
              */
             showOn?: "mobile" | "desktop";
-            /** @description Each column's share of the row in percent, left to right, one per column and adding up to 100, such as [33, 67]. Omit for equal columns. */
+            /** @description Each column's share of the row in percent, adding up to 100, such as [33, 67]. */
             widths?: number[];
             /**
              * @description Where shorter columns sit against the tallest one.
@@ -5496,10 +6024,10 @@ export interface components {
             style?: components["schemas"]["EmailBlockStyle"];
             /** @description Show the block only to contacts these segment rules match, checked as each message is rendered. Omit to show it to everyone. */
             visibleIf?: components["schemas"]["SegmentRules"];
-            /** @description Show the block only when this value is present (not missing, empty or false), such as `data.vat` for a VAT row; checked as each message is rendered. */
+            /** @description Show the block only when this value is present, such as `data.vat`. */
             visibleIfPresent?: string;
             /**
-             * @description Show the block only on phones (screens up to 620px) or only on wider screens. Clients that ignore screen size show the desktop version, and so does plain text. Omit to show it everywhere.
+             * @description Show the block only on phones or only on wider screens. Omit to show it everywhere.
              * @enum {string}
              */
             showOn?: "mobile" | "desktop";
@@ -5523,10 +6051,10 @@ export interface components {
             style?: components["schemas"]["EmailBlockStyle"];
             /** @description Show the block only to contacts these segment rules match, checked as each message is rendered. Omit to show it to everyone. */
             visibleIf?: components["schemas"]["SegmentRules"];
-            /** @description Show the block only when this value is present (not missing, empty or false), such as `data.vat` for a VAT row; checked as each message is rendered. */
+            /** @description Show the block only when this value is present, such as `data.vat`. */
             visibleIfPresent?: string;
             /**
-             * @description Show the block only on phones (screens up to 620px) or only on wider screens. Clients that ignore screen size show the desktop version, and so does plain text. Omit to show it everywhere.
+             * @description Show the block only on phones or only on wider screens. Omit to show it everywhere.
              * @enum {string}
              */
             showOn?: "mobile" | "desktop";
@@ -5549,10 +6077,10 @@ export interface components {
             style?: components["schemas"]["EmailBlockStyle"];
             /** @description Show the block only to contacts these segment rules match, checked as each message is rendered. Omit to show it to everyone. */
             visibleIf?: components["schemas"]["SegmentRules"];
-            /** @description Show the block only when this value is present (not missing, empty or false), such as `data.vat` for a VAT row; checked as each message is rendered. */
+            /** @description Show the block only when this value is present, such as `data.vat`. */
             visibleIfPresent?: string;
             /**
-             * @description Show the block only on phones (screens up to 620px) or only on wider screens. Clients that ignore screen size show the desktop version, and so does plain text. Omit to show it everywhere.
+             * @description Show the block only on phones or only on wider screens. Omit to show it everywhere.
              * @enum {string}
              */
             showOn?: "mobile" | "desktop";
@@ -5574,10 +6102,10 @@ export interface components {
             style?: components["schemas"]["EmailBlockStyle"];
             /** @description Show the block only to contacts these segment rules match, checked as each message is rendered. Omit to show it to everyone. */
             visibleIf?: components["schemas"]["SegmentRules"];
-            /** @description Show the block only when this value is present (not missing, empty or false), such as `data.vat` for a VAT row; checked as each message is rendered. */
+            /** @description Show the block only when this value is present, such as `data.vat`. */
             visibleIfPresent?: string;
             /**
-             * @description Show the block only on phones (screens up to 620px) or only on wider screens. Clients that ignore screen size show the desktop version, and so does plain text. Omit to show it everywhere.
+             * @description Show the block only on phones or only on wider screens. Omit to show it everywhere.
              * @enum {string}
              */
             showOn?: "mobile" | "desktop";
@@ -5595,10 +6123,10 @@ export interface components {
             style?: components["schemas"]["EmailBlockStyle"];
             /** @description Show the block only to contacts these segment rules match, checked as each message is rendered. Omit to show it to everyone. */
             visibleIf?: components["schemas"]["SegmentRules"];
-            /** @description Show the block only when this value is present (not missing, empty or false), such as `data.vat` for a VAT row; checked as each message is rendered. */
+            /** @description Show the block only when this value is present, such as `data.vat`. */
             visibleIfPresent?: string;
             /**
-             * @description Show the block only on phones (screens up to 620px) or only on wider screens. Clients that ignore screen size show the desktop version, and so does plain text. Omit to show it everywhere.
+             * @description Show the block only on phones or only on wider screens. Omit to show it everywhere.
              * @enum {string}
              */
             showOn?: "mobile" | "desktop";
@@ -5615,10 +6143,10 @@ export interface components {
             style?: components["schemas"]["EmailBlockStyle"];
             /** @description Show the block only to contacts these segment rules match, checked as each message is rendered. Omit to show it to everyone. */
             visibleIf?: components["schemas"]["SegmentRules"];
-            /** @description Show the block only when this value is present (not missing, empty or false), such as `data.vat` for a VAT row; checked as each message is rendered. */
+            /** @description Show the block only when this value is present, such as `data.vat`. */
             visibleIfPresent?: string;
             /**
-             * @description Show the block only on phones (screens up to 620px) or only on wider screens. Clients that ignore screen size show the desktop version, and so does plain text. Omit to show it everywhere.
+             * @description Show the block only on phones or only on wider screens. Omit to show it everywhere.
              * @enum {string}
              */
             showOn?: "mobile" | "desktop";
@@ -5630,7 +6158,7 @@ export interface components {
             text?: string;
             text2?: string;
             desc?: string;
-            /** @description Where it links: an `https:`, `http:`, `mailto:` or `tel:` address, or a merge tag. `https://` is added to a bare address such as `acme.com/setup`. A draft may hold anything; a button or video whose link is none of these cannot be published or sent. */
+            /** @description Where it links: an `https:`, `http:`, `mailto:` or `tel:` address, or a merge tag. */
             href?: string;
             src?: string;
             alt?: string;
@@ -5646,17 +6174,17 @@ export interface components {
             style?: components["schemas"]["EmailBlockStyle"];
             /** @description Show the block only to contacts these segment rules match, checked as each message is rendered. Omit to show it to everyone. */
             visibleIf?: components["schemas"]["SegmentRules"];
-            /** @description Show the block only when this value is present (not missing, empty or false), such as `data.vat` for a VAT row; checked as each message is rendered. */
+            /** @description Show the block only when this value is present, such as `data.vat`. */
             visibleIfPresent?: string;
             /**
-             * @description Show the block only on phones (screens up to 620px) or only on wider screens. Clients that ignore screen size show the desktop version, and so does plain text. Omit to show it everywhere.
+             * @description Show the block only on phones or only on wider screens. Omit to show it everywhere.
              * @enum {string}
              */
             showOn?: "mobile" | "desktop";
             src?: string;
             alt?: string;
             text?: string;
-            /** @description Where it links: an `https:`, `http:`, `mailto:` or `tel:` address, or a merge tag. `https://` is added to a bare address such as `acme.com/setup`. A draft may hold anything; a button or video whose link is none of these cannot be published or sent. */
+            /** @description Where it links: an `https:`, `http:`, `mailto:` or `tel:` address, or a merge tag. */
             href?: string;
         } & {
             [key: string]: unknown;
@@ -5670,10 +6198,10 @@ export interface components {
             style?: components["schemas"]["EmailBlockStyle"];
             /** @description Show the block only to contacts these segment rules match, checked as each message is rendered. Omit to show it to everyone. */
             visibleIf?: components["schemas"]["SegmentRules"];
-            /** @description Show the block only when this value is present (not missing, empty or false), such as `data.vat` for a VAT row; checked as each message is rendered. */
+            /** @description Show the block only when this value is present, such as `data.vat`. */
             visibleIfPresent?: string;
             /**
-             * @description Show the block only on phones (screens up to 620px) or only on wider screens. Clients that ignore screen size show the desktop version, and so does plain text. Omit to show it everywhere.
+             * @description Show the block only on phones or only on wider screens. Omit to show it everywhere.
              * @enum {string}
              */
             showOn?: "mobile" | "desktop";
@@ -5689,7 +6217,7 @@ export interface components {
                 href: string;
             }[];
             /**
-             * @description Each link as its network's icon (the default), the icon and its label, or the label alone. The network is read from the link's address; any other address shows a globe.
+             * @description Whether each link shows as its network's icon (the default), the icon and its label, or the label alone.
              * @enum {string}
              */
             display?: "icons" | "both" | "text";
@@ -5710,10 +6238,10 @@ export interface components {
             style?: components["schemas"]["EmailBlockStyle"];
             /** @description Show the block only to contacts these segment rules match, checked as each message is rendered. Omit to show it to everyone. */
             visibleIf?: components["schemas"]["SegmentRules"];
-            /** @description Show the block only when this value is present (not missing, empty or false), such as `data.vat` for a VAT row; checked as each message is rendered. */
+            /** @description Show the block only when this value is present, such as `data.vat`. */
             visibleIfPresent?: string;
             /**
-             * @description Show the block only on phones (screens up to 620px) or only on wider screens. Clients that ignore screen size show the desktop version, and so does plain text. Omit to show it everywhere.
+             * @description Show the block only on phones or only on wider screens. Omit to show it everywhere.
              * @enum {string}
              */
             showOn?: "mobile" | "desktop";
@@ -5745,10 +6273,10 @@ export interface components {
             style?: components["schemas"]["EmailBlockStyle"];
             /** @description Show the block only to contacts these segment rules match, checked as each message is rendered. Omit to show it to everyone. */
             visibleIf?: components["schemas"]["SegmentRules"];
-            /** @description Show the block only when this value is present (not missing, empty or false), such as `data.vat` for a VAT row; checked as each message is rendered. */
+            /** @description Show the block only when this value is present, such as `data.vat`. */
             visibleIfPresent?: string;
             /**
-             * @description Show the block only on phones (screens up to 620px) or only on wider screens. Clients that ignore screen size show the desktop version, and so does plain text. Omit to show it everywhere.
+             * @description Show the block only on phones or only on wider screens. Omit to show it everywhere.
              * @enum {string}
              */
             showOn?: "mobile" | "desktop";
@@ -5765,14 +6293,14 @@ export interface components {
             style?: components["schemas"]["EmailBlockStyle"];
             /** @description Show the block only to contacts these segment rules match, checked as each message is rendered. Omit to show it to everyone. */
             visibleIf?: components["schemas"]["SegmentRules"];
-            /** @description Show the block only when this value is present (not missing, empty or false), such as `data.vat` for a VAT row; checked as each message is rendered. */
+            /** @description Show the block only when this value is present, such as `data.vat`. */
             visibleIfPresent?: string;
             /**
-             * @description Show the block only on phones (screens up to 620px) or only on wider screens. Clients that ignore screen size show the desktop version, and so does plain text. Omit to show it everywhere.
+             * @description Show the block only on phones or only on wider screens. Omit to show it everywhere.
              * @enum {string}
              */
             showOn?: "mobile" | "desktop";
-            /** @description A photo behind the section's blocks, covering the box. Needs `style.backgroundColor`, which Outlook for Windows and clients with images off show instead, and which text is made readable on. */
+            /** @description A photo behind the section's blocks, covering the box. */
             backgroundImage?: string;
             /** @description The section's child blocks, drawn inside its box. */
             blocks: components["schemas"]["EmailBlock"][];
@@ -5794,9 +6322,9 @@ export interface components {
              * @enum {string}
              */
             align?: "left" | "center" | "right";
-            /** @description False leaves out the unsubscribe link, for a transactional email (a receipt, a sign-in code). A marketing send adds the sender's own link anyway. */
+            /** @description False leaves out the unsubscribe link, for a transactional email. */
             unsubscribeLink?: boolean;
-            /** @description The words of the unsubscribe link, "Unsubscribe" by default. The link opens a page that also manages topic preferences, so "Unsubscribe or manage preferences" is accurate. */
+            /** @description The words of the unsubscribe link, "Unsubscribe" by default. */
             unsubscribeLabel?: string;
         } & {
             [key: string]: unknown;
@@ -5810,10 +6338,10 @@ export interface components {
             style?: components["schemas"]["EmailBlockStyle"];
             /** @description Show the block only to contacts these segment rules match, checked as each message is rendered. Omit to show it to everyone. */
             visibleIf?: components["schemas"]["SegmentRules"];
-            /** @description Show the block only when this value is present (not missing, empty or false), such as `data.vat` for a VAT row; checked as each message is rendered. */
+            /** @description Show the block only when this value is present, such as `data.vat`. */
             visibleIfPresent?: string;
             /**
-             * @description Show the block only on phones (screens up to 620px) or only on wider screens. Clients that ignore screen size show the desktop version, and so does plain text. Omit to show it everywhere.
+             * @description Show the block only on phones or only on wider screens. Omit to show it everywhere.
              * @enum {string}
              */
             showOn?: "mobile" | "desktop";
@@ -5832,10 +6360,10 @@ export interface components {
             type: "shared";
             /** @description Visual overrides for this block, such as colours, font and spacing. */
             style?: components["schemas"]["EmailBlockStyle"];
-            /** @description Show the block only when this value is present (not missing, empty or false), such as `data.vat` for a VAT row; checked as each message is rendered. */
+            /** @description Show the block only when this value is present, such as `data.vat`. */
             visibleIfPresent?: string;
             /**
-             * @description Show the block only on phones (screens up to 620px) or only on wider screens. Clients that ignore screen size show the desktop version, and so does plain text. Omit to show it everywhere.
+             * @description Show the block only on phones or only on wider screens. Omit to show it everywhere.
              * @enum {string}
              */
             showOn?: "mobile" | "desktop";
@@ -5895,6 +6423,257 @@ export interface components {
              */
             buttonStyle?: "solid" | "outline";
         };
+        List: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            description: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        AddedListContacts: {
+            /** @description Contacts newly added to the list. */
+            addedCount: number;
+            /** @description Identifiers as sent (emails normalised) that name no contact in the workspace. */
+            notFound: string[];
+        };
+        DeletedListContacts: {
+            /** @description Contacts taken out of the list. */
+            deletedCount: number;
+            /** @description Identifiers as sent (emails normalised) that name no contact in the workspace. */
+            notFound: string[];
+        };
+        FieldError: {
+            /**
+             * @description The part of the request the field is in, when known.
+             * @enum {string}
+             */
+            in?: "body" | "query" | "params" | "headers";
+            /** @description Dotted path to the field (`blocks.0.text`); empty for the whole part. */
+            field: string;
+            /** @description The rule that failed (`too_big`, `invalid_type`, `custom`, …). */
+            code?: string;
+            /** @description Plain words, meant to be shown beside the field. */
+            message: string;
+            /** @description The bound a `too_small` rule set. */
+            minimum?: number;
+            /** @description The bound a `too_big` rule set. */
+            maximum?: number;
+        };
+        /** @enum {string} */
+        ErrorCode: "BAD_REQUEST" | "ALREADY_EXISTS" | "CONFLICT" | "IN_USE" | "FORBIDDEN" | "SCOPE_MISSING" | "AGENT_KEY_REFUSED" | "INTERNAL_ERROR" | "NOT_FOUND" | "METHOD_NOT_ALLOWED" | "PAYLOAD_TOO_LARGE" | "UNSUPPORTED_MEDIA_TYPE" | "RATE_LIMITED" | "REVISION_CONFLICT" | "SERVICE_UNAVAILABLE" | "UNAUTHORIZED" | "VALIDATION_ERROR" | "API_KEY_IP_NOT_ALLOWED" | "INTEGRATION_PAUSED" | "SOURCE_DISABLED" | "AGENT_CONFIRMATION_REQUIRED" | "EMBED_BUILDER_UNAVAILABLE" | "EMBED_ORIGIN_NOT_ALLOWED" | "WORKSPACE_SUSPENDED" | "WORKSPACE_DELETION_PENDING" | "CONTACT_SEND_IN_PROGRESS" | "EXPORT_UNAVAILABLE" | "NOTHING_TO_EXPORT" | "EVENT_NAME_LIMIT_REACHED" | "PLAN_LIMIT_REACHED" | "SENDING_REVIEW_REQUIRED" | "PLAN_FEATURE_UNAVAILABLE" | "CAMPAIGN_AUDIENCE_CONFLICT" | "EMPTY_AUDIENCE" | "DRAFT_INCOMPLETE" | "INVALID_SCHEDULE" | "UNSUPPORTED_CHANNEL" | "POSTAL_ADDRESS_MISSING" | "CONSENT_MISSING" | "SUPPRESSED" | "TOPIC_UNSUBSCRIBED" | "SIGNUP_BLOCKED" | "INVALID_SENDER_ADDRESS" | "SENDING_DOMAIN_DMARC_MISSING" | "SENDING_DOMAIN_IDENTITY_CONFLICT" | "TEST_SEND_OUTCOME_UNKNOWN" | "TEST_SEND_ROUTE_NOT_READY" | "TEST_SEND_UNAVAILABLE" | "SENDING_DOMAIN_UNVERIFIED" | "IDEMPOTENCY_KEY_REUSED" | "IDEMPOTENCY_KEY_IN_USE" | "IDEMPOTENCY_KEY_OUTCOME_UNKNOWN" | "CONTENT_NOT_RETAINED" | "RECIPIENT_EMAIL_MISSING" | "RECIPIENT_PHONE_MISSING" | "RECIPIENT_EMAIL_UNSUPPORTED" | "TEMPLATE_NOT_PUBLISHED" | "TEMPLATE_ENVELOPE_INCOMPLETE" | "PUSH_APP_NOT_READY" | "PUSH_DESTINATION_MISSING" | "SMS_NOT_CONNECTED" | "SMS_CONNECTION_INVALID" | "SMS_INSUFFICIENT_FUNDS" | "SMS_SENDER_UNAVAILABLE" | "SMS_OPT_OUT_MISSING" | "FORM_CLOSED";
+        ApiError: {
+            error: {
+                code: components["schemas"]["ErrorCode"];
+                message: string;
+                /** @description Each field the request got wrong: on `VALIDATION_ERROR` and `DRAFT_INCOMPLETE`. */
+                errors?: components["schemas"]["FieldError"][];
+                /** @description What else the error carries, by `code`: see that code's description. */
+                details?: unknown;
+                requestId?: string;
+            };
+        };
+        CursorPaginationMeta: {
+            pagination: {
+                limit: number;
+                nextCursor: string | null;
+            };
+        };
+        EventContextOs: {
+            /** @description `iOS`, `Android`. */
+            name?: string;
+            /** @description `17.4.1`. */
+            version?: string;
+        };
+        EventContextLibrary: {
+            /** @description `kirora-web`, `kirora-ios`, `kirora-node`. */
+            name?: string;
+            /** @description `1.4.0`. */
+            version?: string;
+        };
+        EventContext: {
+            /** @description The visit, from the SDK. */
+            sessionId?: string;
+            /** @description As BCP 47, `en-GB`; extensions such as `-u-fw-mon` are dropped. */
+            locale?: string;
+            /** @description As IANA, `Europe/Berlin`. */
+            timezone?: string;
+            /** @description Web: the page as visited, with query strings kept and fragments removed. */
+            page?: {
+                /** @description The canonical URL if the page has one, with the page's query string added unless it has its own; else the page's address. */
+                url?: string;
+                path?: string;
+                /** @description The visited address's query string, `?plan=pro`; empty or absent when it has none. */
+                search?: string;
+                title?: string;
+                referrer?: string;
+            };
+            /** @description Web: the `utm_*` parameters of the page, each cut to 256 characters. */
+            campaign?: {
+                source?: string;
+                medium?: string;
+                name?: string;
+                term?: string;
+                content?: string;
+            };
+            device?: {
+                /** @description A random id the SDK keeps on the device; never a hardware id. */
+                id?: string;
+                /** @description Mobile: `Apple`, `Samsung`. */
+                manufacturer?: string;
+                /** @description Mobile: `ios` or `android`. */
+                type?: string;
+            };
+            /** @description Mobile: the app the event happened in. */
+            app?: {
+                name?: string;
+                /** @description As the app shows it, `2.4.0`. */
+                version?: string;
+                /** @description The build number, `412`. */
+                build?: string;
+                /** @description The bundle id (iOS) or package name (Android). */
+                namespace?: string;
+            };
+            /** @description Mobile: the operating system. */
+            os?: components["schemas"]["EventContextOs"];
+            /** @description Mobile: the screen in points (iOS) or pixels (Android), and its scale. */
+            screen?: {
+                width?: number;
+                height?: number;
+                density?: number;
+            };
+            /** @description The Kirora SDK or server library that sent the event; Kirora fills it in for its own. */
+            library?: components["schemas"]["EventContextLibrary"];
+            ip?: string;
+            userAgent?: string;
+        };
+        TrackedEvent: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            occurredAt: string;
+            /**
+             * Format: date-time
+             * @description When retention deletes the event.
+             */
+            expiresAt: string;
+        };
+        TrackEventsBatchResult: {
+            results: ({
+                idempotencyKey: string | null;
+                /** @description True when the key was used before and the stored event is returned. */
+                replayed: boolean;
+                event: components["schemas"]["TrackedEvent"];
+            } | {
+                idempotencyKey: string | null;
+                error: {
+                    code: components["schemas"]["ErrorCode"];
+                    message: string;
+                    /** @description Each field the request got wrong: on `VALIDATION_ERROR` and `DRAFT_INCOMPLETE`. */
+                    errors?: components["schemas"]["FieldError"][];
+                    /** @description What else the error carries, by `code`: see that code's description. */
+                    details?: unknown;
+                    requestId?: string;
+                };
+            })[];
+        };
+        Event: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description The path the event came in on, set by Kirora.
+             * @enum {string}
+             */
+            source: "api" | "web" | "ios" | "android" | "react_native" | "flutter" | "system" | "stripe" | "typeform" | "tally" | "zapier" | "n8n" | "segment" | "posthog";
+            /** @description The source that sent it; null for an event Kirora recorded itself. */
+            sourceId: string | null;
+            /**
+             * Format: date-time
+             * @description When Kirora received it.
+             */
+            receivedAt: string;
+            /** @constant */
+            status: "accepted";
+            name: string;
+            contact: {
+                /** Format: uuid */
+                id: string;
+                externalId: string | null;
+                email: string | null;
+            };
+            /** @description As tracked, less any key masked from this viewer. */
+            properties: {
+                [key: string]: unknown;
+            };
+            context: components["schemas"]["EventContext"] | null;
+            /**
+             * Format: date-time
+             * @description When it happened.
+             */
+            occurredAt: string;
+            /**
+             * Format: date-time
+             * @description When retention deletes the event.
+             */
+            expiresAt: string;
+        } | {
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description The path the event came in on, set by Kirora.
+             * @enum {string}
+             */
+            source: "api" | "web" | "ios" | "android" | "react_native" | "flutter" | "system" | "stripe" | "typeform" | "tally" | "zapier" | "n8n" | "segment" | "posthog";
+            /** @description The source that sent it; null for an event Kirora recorded itself. */
+            sourceId: string | null;
+            /**
+             * Format: date-time
+             * @description When Kirora received it.
+             */
+            receivedAt: string;
+            /** @constant */
+            status: "rejected";
+            /** @description Null when the request had no valid name. */
+            name: string | null;
+            /** @description When it happened; null when the request gave no valid time. */
+            occurredAt: string | null;
+            /** @description The event as sent, less masked property keys; null when it was over 32 KB. */
+            payload: unknown;
+            /** @description The error the API answered. */
+            error: {
+                code: components["schemas"]["ErrorCode"];
+                message: string;
+                /** @description Each field the request got wrong: on `VALIDATION_ERROR` and `DRAFT_INCOMPLETE`. */
+                errors?: components["schemas"]["FieldError"][];
+                /** @description What else the error carries, by `code`: see that code's description. */
+                details?: unknown;
+                requestId?: string;
+            };
+        };
+        MessageBounce: {
+            /**
+             * Format: date-time
+             * @description When it happened.
+             */
+            occurredAt: string;
+            /**
+             * @description Why: `mailbox_not_found`, `mailbox_full`, `suppressed` (the provider refuses the address), or `general` for any other reason.
+             * @enum {string}
+             */
+            type: "mailbox_not_found" | "mailbox_full" | "suppressed" | "general";
+            /** @description The receiving server's reply, such as `smtp; 550 5.1.1 user unknown`; null for a simulated bounce. */
+            detail: string | null;
+        };
+        PushTranslations: {
+            [key: string]: {
+                /** @description The notification title (up to 100 characters). */
+                title?: string;
+                /** @description The notification text (up to 500 characters). */
+                body?: string;
+            };
+        };
         CampaignUtm: {
             enabled: boolean;
             source?: string;
@@ -5909,13 +6688,37 @@ export interface components {
             /** @description How long a message over a limit keeps being retried before it is skipped with reason `message_limit`: whole hours, at most 48. Unset, it is skipped at once. Absent when `apply` is false. */
             retryFor?: components["schemas"]["Duration"];
         };
-        /** @enum {string} */
-        Channel: "email" | "push";
-        Money: {
-            /** @description The currency, an ISO 4217 code; null when none was named. */
-            currency: string | null;
-            /** @description The amount in that currency. */
-            value: number;
+        /** @description The email in other languages, keyed by language tag (`fr`, `pt-BR`). */
+        EmailTranslations: {
+            [key: string]: {
+                /** @description The subject line. Merge tags are allowed. */
+                subject?: string;
+                /** @description Shown by inboxes after the subject. Merge tags are allowed; keep it near 100 characters. */
+                previewText?: string;
+                /** @description The HTML body. Rendered from the design when one is set. */
+                html?: string;
+                /** @description The plain-text alternative. */
+                text?: string;
+                /** @description This language's design; left out, it uses the main email's. */
+                templateSnapshot?: {
+                    /** @constant */
+                    kind?: "design";
+                    schemaVersion: number;
+                    /** @description The blocks, rendered top to bottom: at most 200 across the tree and five levels. */
+                    blocks: components["schemas"]["EmailBlock"][];
+                    theme: components["schemas"]["EmailTheme"];
+                    /** @description The language the email is written in, as a BCP 47 tag ("en", "fr-BE", "ar"). It sets the HTML `lang` and the reading direction: Arabic, Hebrew, Persian, Urdu and other right-to-left languages render right to left. Defaults to "en". */
+                    language?: string;
+                    /** @description Plain text sent instead of the version generated from the design or HTML. */
+                    plainTextOverride?: string | null;
+                } | {
+                    /** @constant */
+                    kind: "html";
+                    html: string;
+                    /** @description Plain text sent instead of the version generated from the design or HTML. */
+                    plainTextOverride?: string | null;
+                };
+            };
         };
         CampaignContent: {
             /** @description The email fields and design; any may be missing on a draft. */
@@ -5940,7 +6743,7 @@ export interface components {
                     /** @constant */
                     kind?: "design";
                     schemaVersion: number;
-                    /** @description The blocks, rendered top to bottom: at most 200 across the whole tree and five levels including the root. The footer stays at the root. */
+                    /** @description The blocks, rendered top to bottom: at most 200 across the tree and five levels. */
                     blocks: components["schemas"]["EmailBlock"][];
                     theme: components["schemas"]["EmailTheme"];
                     /** @description The language the email is written in, as a BCP 47 tag ("en", "fr-BE", "ar"). It sets the HTML `lang` and the reading direction: Arabic, Hebrew, Persian, Urdu and other right-to-left languages render right to left. Defaults to "en". */
@@ -5954,6 +6757,7 @@ export interface components {
                     /** @description Plain text sent instead of the version generated from the design or HTML. */
                     plainTextOverride?: string | null;
                 };
+                translations?: components["schemas"]["EmailTranslations"];
             };
             /** @description The notification content. */
             push?: {
@@ -5980,7 +6784,7 @@ export interface components {
                 data?: {
                     [key: string]: string;
                 };
-                /** @description Up to 2 action buttons. */
+                /** @description Up to 2 action buttons. iPhones show them through a notification service extension. */
                 buttons?: {
                     /** @description The button label. */
                     title: string;
@@ -5999,11 +6803,13 @@ export interface components {
                 /** @description How long a provider keeps trying an offline device, up to 28 days; zero delivers now or never. Defaults to one day. */
                 ttl?: components["schemas"]["DurationOrZero"];
                 /**
-                 * @description `high` asks the push service to deliver promptly, even to a sleeping device; `normal` lets it wait for a good moment to save battery. Device settings and the app still decide whether and how it is shown. Unset, a transactional push is `high` and any other `normal`.
+                 * @description How urgently to deliver: `high` (the default) or `normal`.
                  * @enum {string}
                  */
                 urgency?: "high" | "normal";
-                /** @description Fields that differ on one platform, each replacing the shared one there (a whole `data` map, not merged key by key). On iOS and Android `actionUrl` may be an app link such as `myapp://orders`; the shared one and the web one must be HTTPS. */
+                /** @description The title and body in other languages, keyed by language tag. */
+                translations?: components["schemas"]["PushTranslations"];
+                /** @description Fields that differ on one platform, each replacing the shared one there. */
                 overrides?: {
                     /** @description Replaces shared fields on iOS. */
                     ios?: {
@@ -6026,7 +6832,7 @@ export interface components {
                         data?: {
                             [key: string]: string;
                         };
-                        /** @description Up to 2 action buttons. */
+                        /** @description Up to 2 action buttons. iPhones show them through a notification service extension. */
                         buttons?: {
                             /** @description The button label. */
                             title: string;
@@ -6045,7 +6851,7 @@ export interface components {
                         /** @description How long a provider keeps trying an offline device, up to 28 days; zero delivers now or never. Defaults to one day. */
                         ttl?: components["schemas"]["DurationOrZero"];
                         /**
-                         * @description `high` asks the push service to deliver promptly, even to a sleeping device; `normal` lets it wait for a good moment to save battery. Device settings and the app still decide whether and how it is shown. Unset, a transactional push is `high` and any other `normal`.
+                         * @description How urgently to deliver: `high` (the default) or `normal`.
                          * @enum {string}
                          */
                         urgency?: "high" | "normal";
@@ -6078,7 +6884,7 @@ export interface components {
                         data?: {
                             [key: string]: string;
                         };
-                        /** @description Up to 2 action buttons. */
+                        /** @description Up to 2 action buttons. iPhones show them through a notification service extension. */
                         buttons?: {
                             /** @description The button label. */
                             title: string;
@@ -6097,11 +6903,11 @@ export interface components {
                         /** @description How long a provider keeps trying an offline device, up to 28 days; zero delivers now or never. Defaults to one day. */
                         ttl?: components["schemas"]["DurationOrZero"];
                         /**
-                         * @description `high` asks the push service to deliver promptly, even to a sleeping device; `normal` lets it wait for a good moment to save battery. Device settings and the app still decide whether and how it is shown. Unset, a transactional push is `high` and any other `normal`.
+                         * @description How urgently to deliver: `high` (the default) or `normal`.
                          * @enum {string}
                          */
                         urgency?: "high" | "normal";
-                        /** @description The Android notification channel to post in, which the app creates; it sets the sound and importance a person can tune, e.g. one for offers and one for orders. */
+                        /** @description The Android notification channel to post in. */
                         channelId?: string;
                     };
                     /** @description Replaces shared fields on web. */
@@ -6129,7 +6935,7 @@ export interface components {
                         data?: {
                             [key: string]: string;
                         };
-                        /** @description Up to 2 action buttons. */
+                        /** @description Up to 2 action buttons. iPhones show them through a notification service extension. */
                         buttons?: {
                             /** @description The button label. */
                             title: string;
@@ -6148,7 +6954,7 @@ export interface components {
                         /** @description How long a provider keeps trying an offline device, up to 28 days; zero delivers now or never. Defaults to one day. */
                         ttl?: components["schemas"]["DurationOrZero"];
                         /**
-                         * @description `high` asks the push service to deliver promptly, even to a sleeping device; `normal` lets it wait for a good moment to save battery. Device settings and the app still decide whether and how it is shown. Unset, a transactional push is `high` and any other `normal`.
+                         * @description How urgently to deliver: `high` (the default) or `normal`.
                          * @enum {string}
                          */
                         urgency?: "high" | "normal";
@@ -6159,6 +6965,25 @@ export interface components {
                  * @description The push project it goes out through. Needed to send.
                  */
                 pushProjectId?: string;
+            };
+            /** @description The text message. */
+            sms?: {
+                /**
+                 * Format: uuid
+                 * @description The SMS sender, or sender group, to send from (`GET /sms-senders`, `GET /sms-sender-groups`).
+                 */
+                senderId?: string;
+                /** @description The text, with the same `{{ … }}` merge tags as email. Up to 1,600 characters after rendering, never truncated. */
+                body?: string;
+                /** @description The opt-out text appended after the body and counted in its length. */
+                optOutText?: string;
+                /**
+                 * @description Whether this SMS waits for each recipient's sending hours.
+                 * @enum {string}
+                 */
+                sendingHours?: "workspace" | "always" | "never";
+                /** @description Whether a message from a number starts with the brand's name and a colon. */
+                includeBrandName?: boolean;
             };
         };
         CampaignAbTest: {
@@ -6186,7 +7011,7 @@ export interface components {
                         /** @constant */
                         kind?: "design";
                         schemaVersion: number;
-                        /** @description The blocks, rendered top to bottom: at most 200 across the whole tree and five levels including the root. The footer stays at the root. */
+                        /** @description The blocks, rendered top to bottom: at most 200 across the tree and five levels. */
                         blocks: components["schemas"]["EmailBlock"][];
                         theme: components["schemas"]["EmailTheme"];
                         /** @description The language the email is written in, as a BCP 47 tag ("en", "fr-BE", "ar"). It sets the HTML `lang` and the reading direction: Arabic, Hebrew, Persian, Urdu and other right-to-left languages render right to left. Defaults to "en". */
@@ -6200,6 +7025,7 @@ export interface components {
                         /** @description Plain text sent instead of the version generated from the design or HTML. */
                         plainTextOverride?: string | null;
                     };
+                    translations?: components["schemas"]["EmailTranslations"];
                 };
                 /** @description This version's push title, body and image; any left out are version 1's. */
                 push?: {
@@ -6217,13 +7043,13 @@ export interface components {
             /** @description The share of the audience, in percent, the versions go to, split evenly between them. The rest get the winner. */
             testPercent: number;
             /**
-             * @description How the winner is picked: the version with the highest click or open rate over its delivered messages (as the campaign's own rates; over sent until any version has a delivery), or the highest share of its sent messages that reached the campaign's conversion goal (`conversionGoalId`). Opens overcount: machine opens (Apple Mail Privacy Protection, Gmail's prefetch, mail scanners) count unread email as opened. A push test is decided by clicks (a tap the app reports with a link to follow, so the push needs an `actionUrl`) or conversions, not opens. A tie goes to the lower version.
+             * @description How the winner is picked.
              * @enum {string}
              */
             winnerBy: "clicks" | "opens" | "conversions";
             /** @description The conversion goal that decides, when `winnerBy` is `conversions`. */
             conversionGoalId: string | null;
-            /** @description How long after the test went out to pick the winner and send it to the rest, from 1 to 72 hours; `null` to pick it by hand. */
+            /** @description How long after the test went out to pick the winner and send it to the rest. */
             decideAfter: components["schemas"]["Duration"] | null;
             /** @description The winning version, once picked. */
             winner: number | null;
@@ -6254,9 +7080,9 @@ export interface components {
             per: "minute" | "hour" | "day";
         };
         CampaignDelivery: {
-            /** @description How fast it goes out; `null` as fast as the plan allows. The plan's own send rate still applies, so a campaign can only slow a send down. */
+            /** @description How fast it goes out; `null` as fast as the plan allows. */
             rateLimit: components["schemas"]["CampaignRateLimit"] | null;
-            /** @description From when sending starts, from 1 to 720 hours: recipients not yet sent when it passes are skipped with reason `expired`. A rate-limited send always expires, after 720 hours unless set. With an A/B test it must outlast `abTest.decideAfter`. `null`: no expiry. */
+            /** @description From when sending starts, from 1 to 720 hours: recipients not yet sent when it passes are skipped with reason `expired`. */
             expiresAfter: components["schemas"]["Duration"] | null;
         };
         CampaignSchedule: {
@@ -6271,14 +7097,14 @@ export interface components {
             /** @constant */
             type: "local_time";
             /**
-             * @description The wall-clock time (`YYYY-MM-DDTHH:MM`, no timezone) each contact receives it at on their own clock. It may already have passed in some timezones, not in all.
+             * @description The wall-clock time (`YYYY-MM-DDTHH:MM`, no timezone) each contact receives it at on their own clock.
              * @example 2026-11-03T09:00
              */
             localDateTime: string;
             /** @description The IANA timezone for contacts without one; `null`: the workspace's. */
             timezoneIfUnknown: string | null;
             /**
-             * @description Where the time has already gone when it is scheduled: `send_now` sends there at once, `next_day` at the same time the next day, and `skip` leaves those contacts out (skipped with `local_time_passed`).
+             * @description What happens to contacts whose scheduled time has already gone.
              * @enum {string}
              */
             ifTimeHasPassed: "send_now" | "skip" | "next_day";
@@ -6301,7 +7127,7 @@ export interface components {
             /** @description The segment it goes to, if any. */
             segmentId: string | null;
             /**
-             * @description The names of the lists or the segment it went to, once one of them has been deleted (the list leaves `listIds`, or `segmentId` becomes `null`). Only a sent or cancelled campaign can lose its audience this way.
+             * @description The names of the lists or the segment it went to, once one of them has been deleted.
              * @example Newsletter subscribers
              */
             audienceName: string | null;
@@ -6318,19 +7144,19 @@ export interface components {
             /** @description Its A/B test, if it has one; `null` sends one version to everyone. */
             abTest: components["schemas"]["CampaignAbTest"] | null;
             /**
-             * @description Where the campaign is in its lifecycle. `testing`: an A/B test went out and the rest of the audience waits for the winner. `sent`: every message was created and queued; it says nothing about delivery, which `GET /v1/campaigns/{id}/metrics` reports (some may still be queued, skipped or failed).
+             * @description Where the campaign is in its lifecycle.
              * @enum {string}
              */
             status: "draft" | "scheduled" | "sending" | "testing" | "sent" | "cancelled";
-            /** @description When it sends: `fixed`, everyone at one instant, or `local_time`, each contact at a time on their own clock. Set while it is `scheduled`; a local-time schedule stays set once sending starts, since each contact's time still decides when theirs goes. `null` otherwise. */
+            /** @description When it sends: `fixed`, everyone at one instant, or `local_time`, each contact at a time on their own clock. */
             schedule: components["schemas"]["CampaignSchedule"] | null;
             /** @description When sending started; set from `sending` on (testing, sent, cancelled), `null` before. A local-time campaign starts in the earliest timezone. */
             sentAt: string | null;
             /** @description How fast it goes out, and until when; frozen with its content at send. */
             delivery: components["schemas"]["CampaignDelivery"];
-            /** @description An agent key authored or edited it and it is still a draft, so it waits in the agent review queue: sending needs a person's approval. */
+            /** @description Whether it waits in the agent review queue, because an agent key wrote or edited it. */
             pendingAgentReview: boolean;
-            /** @description The latest request, from a member in the dashboard, that an admin send it while the workspace keeps sending to admins; kept after it sends, cleared by any edit before then. */
+            /** @description The latest request, from a member in the dashboard, that an admin send it. */
             sendApprovalRequest: {
                 /**
                  * Format: uuid
@@ -6365,7 +7191,7 @@ export interface components {
             /** @description The segment it goes to, if any. */
             segmentId: string | null;
             /**
-             * @description The names of the lists or the segment it went to, once one of them has been deleted (the list leaves `listIds`, or `segmentId` becomes `null`). Only a sent or cancelled campaign can lose its audience this way.
+             * @description The names of the lists or the segment it went to, once one of them has been deleted.
              * @example Newsletter subscribers
              */
             audienceName: string | null;
@@ -6376,17 +7202,17 @@ export interface components {
             /** @description Sends only to contacts the topic reaches; `null` sends to everyone with consent. */
             topicId: string | null;
             /**
-             * @description Where the campaign is in its lifecycle. `testing`: an A/B test went out and the rest of the audience waits for the winner. `sent`: every message was created and queued; it says nothing about delivery, which `GET /v1/campaigns/{id}/metrics` reports (some may still be queued, skipped or failed).
+             * @description Where the campaign is in its lifecycle.
              * @enum {string}
              */
             status: "draft" | "scheduled" | "sending" | "testing" | "sent" | "cancelled";
-            /** @description When it sends: `fixed`, everyone at one instant, or `local_time`, each contact at a time on their own clock. Set while it is `scheduled`; a local-time schedule stays set once sending starts, since each contact's time still decides when theirs goes. `null` otherwise. */
+            /** @description When it sends: `fixed`, everyone at one instant, or `local_time`, each contact at a time on their own clock. */
             schedule: components["schemas"]["CampaignSchedule"] | null;
             /** @description When sending started; set from `sending` on (testing, sent, cancelled), `null` before. A local-time campaign starts in the earliest timezone. */
             sentAt: string | null;
-            /** @description An agent key authored or edited it and it is still a draft, so it waits in the agent review queue: sending needs a person's approval. */
+            /** @description Whether it waits in the agent review queue, because an agent key wrote or edited it. */
             pendingAgentReview: boolean;
-            /** @description The latest request, from a member in the dashboard, that an admin send it while the workspace keeps sending to admins; kept after it sends, cleared by any edit before then. */
+            /** @description The latest request, from a member in the dashboard, that an admin send it. */
             sendApprovalRequest: {
                 /**
                  * Format: uuid
@@ -6411,270 +7237,6 @@ export interface components {
             /** @description Recipients that name no contact in the workspace, as listed; not sent. */
             notFound: components["schemas"]["ContactIdentifier"][];
         };
-        TrackedEvent: {
-            /** Format: uuid */
-            id: string;
-            /** Format: date-time */
-            occurredAt: string;
-            /**
-             * Format: date-time
-             * @description When retention deletes it: when it happened plus the days the plan kept events when it was stored. Fixed: a plan change moves only later events.
-             */
-            expiresAt: string;
-        };
-        TrackEventsBatchResult: {
-            results: ({
-                idempotencyKey: string | null;
-                /** @description True when the key was used before and the stored event is returned. */
-                replayed: boolean;
-                event: components["schemas"]["TrackedEvent"];
-            } | {
-                idempotencyKey: string | null;
-                error: {
-                    code: components["schemas"]["ErrorCode"];
-                    message: string;
-                    /** @description Each field the request got wrong: on `VALIDATION_ERROR` and `DRAFT_INCOMPLETE`. */
-                    errors?: components["schemas"]["FieldError"][];
-                    /** @description What else the error carries, by `code`: see that code's description. */
-                    details?: unknown;
-                    requestId?: string;
-                };
-            })[];
-        };
-        ApiCaller: {
-            /** @description The workspace the request acts in. */
-            workspace: {
-                /** Format: uuid */
-                id: string;
-                name: string;
-            };
-            /** @description The key making the request. */
-            apiKey: {
-                /** Format: uuid */
-                id: string;
-                name: string;
-                /**
-                 * @description `agent` keys cannot send; see the agents guide.
-                 * @enum {string}
-                 */
-                kind: "integration" | "agent" | "partner";
-                /** @description The integration the key was made for, if any. */
-                source: ("zapier" | "make" | "n8n" | "segment" | "http_api") | null;
-                /** @description What the key may do. */
-                scopes: ("campaigns:read" | "campaigns:send" | "campaigns:write" | "contacts:read" | "contacts:write" | "contacts:delete" | "conversion-goals:read" | "conversion-goals:write" | "domains:read" | "domains:write" | "events:write" | "events:delete" | "forms:read" | "forms:write" | "lists:read" | "lists:write" | "journeys:activate" | "journeys:read" | "journeys:write" | "reports:read" | "segments:read" | "segments:write" | "tags:read" | "tags:write" | "templates:read" | "templates:write" | "transactional:send" | "attributes:read" | "attributes:write" | "events:read" | "messages:read" | "suppressions:read" | "suppressions:write" | "topics:read" | "topics:write" | "push:read" | "workspaces:manage" | "embed:write" | "webhooks:read" | "webhooks:write")[];
-            };
-        };
-        List: {
-            /** Format: uuid */
-            id: string;
-            name: string;
-            description: string | null;
-            /** Format: date-time */
-            createdAt: string;
-            /** Format: date-time */
-            updatedAt: string;
-        };
-        AddedListContacts: {
-            /** @description Contacts newly added to the list. */
-            addedCount: number;
-            /** @description Identifiers as sent (emails normalised) that name no contact in the workspace. */
-            notFound: string[];
-        };
-        DeletedListContacts: {
-            /** @description Contacts taken out of the list. */
-            deletedCount: number;
-            /** @description Identifiers as sent (emails normalised) that name no contact in the workspace. */
-            notFound: string[];
-        };
-        ContactRfm: {
-            /** @enum {string} */
-            group: "champions" | "loyal" | "cant_lose_them" | "potential_loyalists" | "new_customers" | "need_attention" | "about_to_sleep" | "at_risk" | "hibernating" | "lost";
-            recency: number;
-            frequency: number;
-            monetary: number;
-            /** @description Their purchase events (the workspace's `purchaseEvent`), in any currency. */
-            purchaseCount: number;
-            /** @description What their purchases' amounts (`purchaseValueProperty`) add up to, in the workspace's main currency (`currency` on `GET /v1/reports/rfm`); purchases in other currencies and refunds are left out. `null` when the purchase carries no amount. */
-            totalSpent: components["schemas"]["Money"] | null;
-            /**
-             * Format: date-time
-             * @description When their latest purchase happened.
-             */
-            lastPurchasedAt: string;
-        };
-        /** @description The contact's purchase cycle from the workspace's purchase event, worked out daily; null for someone who never purchased, and on plans that do not include Kiro. */
-        ContactPurchaseCycle: {
-            /**
-             * @description `regular`: their usual time between purchases is known; `not_enough_history`: fewer than 4 purchase days; `irregular`: no regular pattern. Only a regular buyer is ever overdue.
-             * @enum {string}
-             */
-            pattern: "regular" | "not_enough_history" | "irregular";
-            /** @description The median number of days between purchase days; null unless `regular`. */
-            usualDaysBetweenPurchases: number | null;
-            /**
-             * Format: date
-             * @description The last purchase day, in UTC.
-             */
-            lastPurchasedOn: string;
-            /** @description The last purchase day plus the usual time between purchases; null unless `regular`. */
-            expectedNextPurchaseOn: string | null;
-            daysSinceLastPurchase: number;
-            /** @description Days since the last purchase over the usual time between purchases: 1 is due today, 1.5 half a cycle late. Null unless `regular`. */
-            overdueRatio: number | null;
-            /** @description `overdue` from 1.5× the usual time between purchases, `lapsed` from 2×, `dormant` from 3×, else `on_track`; null unless `regular`. */
-            cycleStatus: ("on_track" | "overdue" | "lapsed" | "dormant") | null;
-            /** @description Why, in plain words: "Usually buys every 30 days; it's been 52." */
-            reason: string;
-        };
-        ContactConsent: {
-            /** @description Whether the contact has consented to email. */
-            email: boolean;
-            /** @description Whether the contact has consented to push. */
-            push: boolean;
-        };
-        Contact: {
-            /** Format: uuid */
-            id: string;
-            /** @description Your own id for the contact, if set. */
-            externalId: string | null;
-            email: string | null;
-            firstName: string | null;
-            lastName: string | null;
-            /** @description Phone number in E.164 format. */
-            phone: string | null;
-            /** @description IANA timezone, e.g. `Europe/London`. */
-            timezone: string | null;
-            /** @description ISO 3166-1 alpha-2 code: as written, or inferred from the phone, else the timezone. */
-            country: string | null;
-            /**
-             * @description BCP 47 tag (`fr`, `fr-CA`): the language the contact reads (its first subtag), and how merge tags format numbers, dates and money for them.
-             * @example en-NG
-             */
-            locale: string | null;
-            /** @description The contact's RFM (recency, frequency and monetary value) group among the workspace's customers, from its purchase events (the workspace's `purchaseEvent`: an order, a paid invoice, a booking, a donation), each score from 1 to 5 (a fifth of the customers each; 5 is the most recent, most frequent or highest spend), and their purchase totals. Spend counts only purchases in the workspace's main currency; when the purchase carries no amount, `monetary` follows frequency. Recomputed daily, so a purchase today shows tomorrow; `null` for someone who has never purchased. */
-            rfm: components["schemas"]["ContactRfm"] | null;
-            purchaseCycle: components["schemas"]["ContactPurchaseCycle"] | null;
-            /** @description Named calendar dates, e.g. `birthday`, as `YYYY-MM-DD` or `--MM-DD`. */
-            dates: {
-                [key: string]: string;
-            };
-            /** @description Custom attributes, keyed by attribute name. */
-            attributes: {
-                [key: string]: unknown;
-            };
-            /** @description Consent on each channel. */
-            consent: components["schemas"]["ContactConsent"];
-            /** Format: date-time */
-            createdAt: string;
-            /** Format: date-time */
-            updatedAt: string;
-        };
-        ContactDetail: {
-            /** Format: uuid */
-            id: string;
-            /** @description Your own id for the contact, if set. */
-            externalId: string | null;
-            email: string | null;
-            firstName: string | null;
-            lastName: string | null;
-            /** @description Phone number in E.164 format. */
-            phone: string | null;
-            /** @description IANA timezone, e.g. `Europe/London`. */
-            timezone: string | null;
-            /** @description ISO 3166-1 alpha-2 code: as written, or inferred from the phone, else the timezone. */
-            country: string | null;
-            /**
-             * @description BCP 47 tag (`fr`, `fr-CA`): the language the contact reads (its first subtag), and how merge tags format numbers, dates and money for them.
-             * @example en-NG
-             */
-            locale: string | null;
-            /** @description The contact's RFM (recency, frequency and monetary value) group among the workspace's customers, from its purchase events (the workspace's `purchaseEvent`: an order, a paid invoice, a booking, a donation), each score from 1 to 5 (a fifth of the customers each; 5 is the most recent, most frequent or highest spend), and their purchase totals. Spend counts only purchases in the workspace's main currency; when the purchase carries no amount, `monetary` follows frequency. Recomputed daily, so a purchase today shows tomorrow; `null` for someone who has never purchased. */
-            rfm: components["schemas"]["ContactRfm"] | null;
-            purchaseCycle: components["schemas"]["ContactPurchaseCycle"] | null;
-            /** @description Named calendar dates, e.g. `birthday`, as `YYYY-MM-DD` or `--MM-DD`. */
-            dates: {
-                [key: string]: string;
-            };
-            /** @description Custom attributes, keyed by attribute name. */
-            attributes: {
-                [key: string]: unknown;
-            };
-            /** @description Consent on each channel. */
-            consent: components["schemas"]["ContactConsent"];
-            /** Format: date-time */
-            createdAt: string;
-            /** Format: date-time */
-            updatedAt: string;
-            emailSuppression: {
-                /** @description Whether email to this contact is blocked. */
-                suppressed: boolean;
-                /** @description Why email to this contact is suppressed: `bounced`, `complained`, `complained_transactional`, `unsubscribed`, `manual`, `imported`, or `other_workspace` (a bounce or complaint in another workspace with the same owner or partner). */
-                reason: string | null;
-            };
-            /** @description Ids of the lists the contact is in. */
-            listIds: string[];
-        };
-        IdentifyContactsBatchResult: {
-            results: ({
-                /** @description Whether a new contact was created. */
-                created: boolean;
-                contact: components["schemas"]["ContactDetail"];
-            } | {
-                error: {
-                    code: components["schemas"]["ErrorCode"];
-                    message: string;
-                    /** @description Each field the request got wrong: on `VALIDATION_ERROR` and `DRAFT_INCOMPLETE`. */
-                    errors?: components["schemas"]["FieldError"][];
-                    /** @description What else the error carries, by `code`: see that code's description. */
-                    details?: unknown;
-                    requestId?: string;
-                };
-            })[];
-        };
-        DeleteContactsResult: {
-            results: {
-                /** @description The contact as named in the request. */
-                contact: components["schemas"]["ContactIdentifier"];
-                /**
-                 * @description `send_in_progress`: a message is being handed to the provider; retry shortly.
-                 * @enum {string}
-                 */
-                outcome: "deleted" | "not_found" | "send_in_progress";
-            }[];
-        };
-        /**
-         * @description Why the address is blocked: `manual` (blocked by a person), `imported` (added through `addSuppressions`), `unsubscribed`, `bounced`, `complained` (marked as spam on marketing mail) or `complained_transactional` (marked as spam on a transactional message).
-         * @enum {string}
-         */
-        SuppressionReason: "manual" | "imported" | "unsubscribed" | "bounced" | "complained" | "complained_transactional";
-        DeletedSuppressions: {
-            /** @description Addresses unblocked. */
-            deletedCount: number;
-            /** @description Addresses blocked by a bounce, complaint or unsubscribe, which stay blocked. */
-            notRemovable: string[];
-            /** @description Addresses this workspace does not block itself. */
-            notFound: string[];
-        };
-        Suppression: {
-            /** Format: uuid */
-            id: string;
-            /** @constant */
-            channel: "email";
-            address: string;
-            reason: components["schemas"]["SuppressionReason"];
-            /** @description True for `manual` and `imported`; bounces, complaints and unsubscribes cannot be removed. */
-            removable: boolean;
-            /** Format: date-time */
-            createdAt: string;
-        };
-        AddedSuppressions: {
-            /** @description Newly blocked addresses. */
-            addedCount: number;
-            /** @description Already blocked, for any reason; their reason is left as it was. */
-            alreadySuppressedCount: number;
-            /** @description Entries that are not an email address, exactly as sent. */
-            invalid: string[];
-        };
         MessageCopy: {
             /** @enum {string} */
             kind: "cc" | "bcc";
@@ -6688,7 +7250,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            channel: "email" | "push";
+            channel: "email" | "push" | "sms";
             /** @enum {string} */
             status: "queued" | "sending" | "skipped" | "sent" | "failed" | "delivered" | "bounced" | "complained";
             /** @description The `correlationId` given when it was sent, if any. */
@@ -6697,14 +7259,14 @@ export interface components {
             createdAt: string;
             /** @description When a timed message goes out; null when it went at once. */
             sendAt: string | null;
-            /** @description With `fallbackOrder`: the message this one stands in for. It waits as `queued` until that one ends: sent when it failed, was skipped or bounced, else skipped with reason `fallback_not_needed`. Null otherwise. */
+            /** @description With `fallbackOrder`: the message this one stands in for. */
             fallbackFor: string | null;
             /** @description Set on a `cc` or `bcc` copy; null on the message itself. */
             copy: components["schemas"]["MessageCopy"] | null;
         };
         TransactionalSkippedChannel: {
             /** @enum {string} */
-            channel: "email" | "push";
+            channel: "email" | "push" | "sms";
             /** @description Its error code, such as `SUPPRESSED`. */
             code: string;
             message: string;
@@ -6719,7 +7281,7 @@ export interface components {
         };
         TransactionalSendResult: {
             messages: components["schemas"]["TransactionalMessage"][];
-            /** @description Channels given that were not sent, each with the reason: the contact cannot receive it, or the plan has no room for it. */
+            /** @description Channels given that were not sent, each with the reason. */
             skippedChannels: components["schemas"]["TransactionalSkippedChannel"][];
             /** @description `cc` or `bcc` addresses that got no copy, each with the reason. */
             skippedCopies: components["schemas"]["TransactionalSkippedCopy"][];
@@ -6731,7 +7293,7 @@ export interface components {
                 /** @description True when this key had already been accepted; nothing new was sent. */
                 replayed: boolean;
                 messages: components["schemas"]["TransactionalMessage"][];
-                /** @description Channels given that were not sent, each with the reason: the contact cannot receive it, or the plan has no room for it. */
+                /** @description Channels given that were not sent, each with the reason. */
                 skippedChannels: components["schemas"]["TransactionalSkippedChannel"][];
                 /** @description `cc` or `bcc` addresses that got no copy, each with the reason. */
                 skippedCopies: components["schemas"]["TransactionalSkippedCopy"][];
@@ -6748,6 +7310,20 @@ export interface components {
                 };
             })[];
         };
+        OutboundSms: {
+            /** @description The phone the SMS went to, in E.164: the contact's phone at the latest attempt; null until the first, and once the contact is deleted. */
+            recipientPhone: string | null;
+            /** @description The sender it went out from: a group's member, never the group; null until the first attempt. */
+            senderId: string | null;
+            /** @description The segments the rendered text takes, each billed by the provider as one SMS; null until the first attempt. */
+            segments: number | null;
+            /** @description When the contact first replied, within 72 hours; opt-out words are not replies. */
+            repliedAt: string | null;
+            /** @description The provider's own error code for a failure or bounce; null otherwise. */
+            providerErrorCode: string | null;
+            /** @description The provider's error code in plain words, where Kirora knows it; null otherwise. */
+            providerErrorText: string | null;
+        };
         OutboundMessage: {
             /** Format: uuid */
             id: string;
@@ -6757,7 +7333,10 @@ export interface components {
              */
             messageType: "marketing" | "transactional";
             channel: components["schemas"]["Channel"];
-            /** @enum {string} */
+            /**
+             * @description Where the message is in delivery.
+             * @enum {string}
+             */
             status: "queued" | "sending" | "skipped" | "sent" | "failed" | "delivered" | "bounced" | "complained";
             /** @description The campaign it came from; null for any other message. */
             campaign: {
@@ -6790,6 +7369,8 @@ export interface components {
             } | null;
             /** @description Set on a `cc` or `bcc` copy; null on the message itself. */
             copy: components["schemas"]["MessageCopy"] | null;
+            /** @description The translation an email went out in, by language tag (`translations` on its content); null for the main email, for push, and before it is sent. */
+            language: string | null;
             /** @description Who it was for; null when the contact was deleted, or the message passed the retention period: it no longer names anyone. */
             contact: {
                 /** Format: uuid */
@@ -6802,9 +7383,11 @@ export interface components {
                 /** @description The contact's last name now. */
                 lastName: string | null;
             } | null;
-            /** @description The email address the message went to, frozen at the first attempt; null until then, and for push. */
+            /** @description The email address the message went to, frozen at the first attempt; null until then, and for push and SMS (`sms.recipientPhone`). */
             recipientEmail: string | null;
-            /** @description Sent to a reserved test address (`example.com` and the like): it passed every check a real send does but was never handed to the provider. Any outcome was simulated from the address, as `bounce@example.com` simulates a bounce. */
+            /** @description Set for an SMS; absent on email and push. */
+            sms?: components["schemas"]["OutboundSms"];
+            /** @description Sent to a reserved test address, so it was never handed to the provider. */
             simulated: boolean;
             /** @description The reference a transactional send carried; null otherwise. */
             correlationId: string | null;
@@ -6816,7 +7399,7 @@ export interface components {
             deliveredAt: string | null;
             /** @description First open, when tracked: a person's first open or click, or a machine's open while only a machine has opened it. */
             openedAt: string | null;
-            /** @description Only a machine has opened it so far: a mail app fetched its images with no reader (Apple Mail Privacy Protection, Gmail's prefetch on delivery) or a mail security scanner checked it. A click or a later open by a person clears it. */
+            /** @description Only a machine has opened it so far. */
             openedByMachine: boolean;
             /** @description A person's first click, when tracked. */
             clickedAt: string | null;
@@ -6824,21 +7407,12 @@ export interface components {
             clickedByMachine: boolean;
             /** @description When the recipient marked it as spam (the first complaint); null for a simulated one. */
             complainedAt: string | null;
-            /** @description The hard bounce: set when `status` is `bounced`; null otherwise. A soft bounce is a `failure` with reason `transient_bounce`. */
-            bounce: {
-                /**
-                 * Format: date-time
-                 * @description When it happened.
-                 */
-                occurredAt: string;
-                /**
-                 * @description Why: `mailbox_not_found`, `mailbox_full`, `suppressed` (the provider refuses the address), or `general` for any other reason.
-                 * @enum {string}
-                 */
-                type: "mailbox_not_found" | "mailbox_full" | "suppressed" | "general";
-                /** @description The receiving server's reply, such as `smtp; 550 5.1.1 user unknown`; null for a simulated bounce. */
-                detail: string | null;
-            } | null;
+            /** @description The hard bounce: set when `status` is `bounced`; null otherwise. A soft bounce is a failure with reason `transient_bounce`. */
+            bounce: components["schemas"]["MessageBounce"] | null;
+            /** @description Whether the email carried the open pixel. */
+            openTracked: boolean | null;
+            /** @description Whether the email carried click redirects, for the same reasons as `openTracked`. */
+            clickTracked: boolean | null;
             /** @description Set when `status` is `failed`; null otherwise. */
             failure: {
                 /**
@@ -6846,7 +7420,7 @@ export interface components {
                  * @description When it happened.
                  */
                 occurredAt: string;
-                /** @description Why sending broke, such as `provider_rejected` (the provider refused the content) or `transient_bounce`. `not_sent`: a problem on Kirora's side stopped it; nothing in your content, audience or setup caused it, and Kirora is alerted. In rare cases the provider may have delivered it before the problem. */
+                /** @description Why sending broke, such as `provider_rejected` or `transient_bounce`. */
                 reason: string;
             } | null;
             /** @description Set when `status` is `skipped`; null otherwise. */
@@ -6856,13 +7430,313 @@ export interface components {
                  * @description When it happened.
                  */
                 occurredAt: string;
-                /** @description Which guard stopped it before sending, such as `suppressed`, `consent_missing` or `cancelled`; `fallback_not_needed`: a transactional `fallbackOrder` fallback whose first channel arrived; `plan_limit_reached`: a fallback the plan had no room for when it was due; `sending_review_required`: email from a sending domain Kirora has not approved yet. */
+                /** @description Which guard stopped it before sending, such as `suppressed`, `consent_missing` or `cancelled`. */
                 reason: string;
                 /** @description With `suppressed`: why the address is blocked: `unsubscribed`, `bounced`, `complained`, `complained_transactional`, `manual` or `imported`. Null otherwise. */
                 suppressionReason: ("manual" | "imported" | "unsubscribed" | "bounced" | "complained" | "complained_transactional") | null;
             } | null;
             /** Format: date-time */
             createdAt: string;
+        };
+        ContactRfm: {
+            /** @enum {string} */
+            group: "champions" | "loyal" | "cant_lose_them" | "potential_loyalists" | "new_customers" | "need_attention" | "about_to_sleep" | "at_risk" | "hibernating" | "lost";
+            recency: number;
+            frequency: number;
+            monetary: number;
+            /** @description Their purchase events (the workspace's `purchaseEvent`), in any currency. */
+            purchaseCount: number;
+            /** @description What their purchase amounts add up to, in the workspace's main currency; `null` when purchases carry no amount. */
+            totalSpent: components["schemas"]["Money"] | null;
+            /**
+             * Format: date-time
+             * @description When their latest purchase happened.
+             */
+            lastPurchasedAt: string;
+        };
+        /** @description The contact's purchase cycle, worked out daily from the workspace's purchase event. */
+        ContactPurchaseCycle: {
+            /**
+             * @description `regular`: their usual time between purchases is known; `not_enough_history`: fewer than 4 purchase days; `irregular`: no regular pattern. Only a regular buyer is ever overdue.
+             * @enum {string}
+             */
+            pattern: "regular" | "not_enough_history" | "irregular";
+            /** @description The median number of days between purchase days; null unless `regular`. */
+            usualDaysBetweenPurchases: number | null;
+            /**
+             * Format: date
+             * @description The last purchase day, in UTC.
+             */
+            lastPurchasedOn: string;
+            /** @description The last purchase day plus the usual time between purchases; null unless `regular`. */
+            expectedNextPurchaseOn: string | null;
+            daysSinceLastPurchase: number;
+            /** @description Days since the last purchase over the usual time between purchases: 1 is due today, 1.5 half a cycle late. Null unless `regular`. */
+            overdueRatio: number | null;
+            /** @description `overdue` from 1.5× the usual time between purchases, `lapsed` from 2×, `dormant` from 3×, else `on_track`; null unless `regular`. */
+            cycleStatus: ("on_track" | "overdue" | "lapsed" | "dormant") | null;
+            /** @description Why, in plain words: "Usually transacts every 30 days; it's been 52." */
+            reason: string;
+        };
+        /** @description What a model predicts this contact will do over the next year, worked out daily. */
+        ContactPredictedValue: ({
+            /** @constant */
+            status: "predicted";
+            /** @description The window predicted: 365 days from today. */
+            horizonDays: number;
+            /** @description Transaction days expected in the window, to one decimal. */
+            transactions: number;
+            /** @description The chance they are still a customer, from 0 to 1. */
+            probabilityActive: number;
+            /** @description Predicted lifetime value: what they are expected to spend in the window (Klaviyo calls it predicted CLV). Null when transactions carry no amount. */
+            spend: components["schemas"]["Money"] | null;
+            /** @description `rfm.totalSpent` plus `spend`: spent so far and expected (total CLV). */
+            lifetimeValue: components["schemas"]["Money"] | null;
+        } | {
+            /**
+             * @description The workspace's history is too short to predict from; `prediction.reason` on `GET /v1/reports/rfm` says what is missing.
+             * @constant
+             */
+            status: "not_enough_data";
+        }) | null;
+        ContactConsent: {
+            /** @description Whether the contact has consented to email. */
+            email: boolean;
+            /** @description Whether the contact has consented to push. */
+            push: boolean;
+            /** @description Whether the contact has consented to marketing SMS. */
+            sms: boolean;
+        };
+        Contact: {
+            /** Format: uuid */
+            id: string;
+            /** @description Your own id for the contact, if set. */
+            externalId: string | null;
+            email: string | null;
+            firstName: string | null;
+            lastName: string | null;
+            /** @description Phone number in E.164 format. */
+            phone: string | null;
+            /** @description IANA timezone, e.g. `Europe/London`. */
+            timezone: string | null;
+            /** @description ISO 3166-1 alpha-2 code: as written, or inferred from the phone, else the timezone. */
+            country: string | null;
+            /**
+             * @description BCP 47 tag (`fr`, `fr-CA`): the language the contact reads (its first subtag), and how merge tags format numbers, dates and money for them.
+             * @example en-NG
+             */
+            locale: string | null;
+            /** @description The contact's RFM (recency, frequency, monetary value) group among the workspace's customers; `null` if they never purchased. */
+            rfm: components["schemas"]["ContactRfm"] | null;
+            purchaseCycle: components["schemas"]["ContactPurchaseCycle"] | null;
+            predictedValue: components["schemas"]["ContactPredictedValue"];
+            /** @description Named calendar dates, e.g. `birthday`, as `YYYY-MM-DD` or `--MM-DD`. */
+            dates: {
+                [key: string]: string;
+            };
+            /** @description Custom attributes, keyed by attribute name. */
+            attributes: {
+                [key: string]: unknown;
+            };
+            /** @description Consent on each channel. */
+            consent: components["schemas"]["ContactConsent"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        ContactRecordSource: {
+            /**
+             * @description How the contact was first added.
+             * @enum {string}
+             */
+            kind: "dashboard" | "api" | "sdk" | "import" | "form" | "integration" | "transactional" | "unknown";
+            /** @description What added it, by id; null for `transactional` and `unknown`. */
+            id: string | null;
+            /** @description The name of what added it now; null when there is none or it was deleted. */
+            name: string | null;
+        };
+        ContactDetail: {
+            /** Format: uuid */
+            id: string;
+            /** @description Your own id for the contact, if set. */
+            externalId: string | null;
+            email: string | null;
+            firstName: string | null;
+            lastName: string | null;
+            /** @description Phone number in E.164 format. */
+            phone: string | null;
+            /** @description IANA timezone, e.g. `Europe/London`. */
+            timezone: string | null;
+            /** @description ISO 3166-1 alpha-2 code: as written, or inferred from the phone, else the timezone. */
+            country: string | null;
+            /**
+             * @description BCP 47 tag (`fr`, `fr-CA`): the language the contact reads (its first subtag), and how merge tags format numbers, dates and money for them.
+             * @example en-NG
+             */
+            locale: string | null;
+            /** @description The contact's RFM (recency, frequency, monetary value) group among the workspace's customers; `null` if they never purchased. */
+            rfm: components["schemas"]["ContactRfm"] | null;
+            purchaseCycle: components["schemas"]["ContactPurchaseCycle"] | null;
+            predictedValue: components["schemas"]["ContactPredictedValue"];
+            /** @description Named calendar dates, e.g. `birthday`, as `YYYY-MM-DD` or `--MM-DD`. */
+            dates: {
+                [key: string]: string;
+            };
+            /** @description Custom attributes, keyed by attribute name. */
+            attributes: {
+                [key: string]: unknown;
+            };
+            /** @description Consent on each channel. */
+            consent: components["schemas"]["ContactConsent"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            emailSuppression: {
+                /** @description Whether email to this contact is blocked. */
+                suppressed: boolean;
+                /** @description Why email to this contact is suppressed. */
+                reason: string | null;
+            };
+            /** @description Ids of the lists the contact is in. */
+            listIds: string[];
+            /** @description How the contact was first added; set once and never changed. */
+            recordSource: components["schemas"]["ContactRecordSource"];
+        };
+        IdentifyContactsBatchResult: {
+            results: ({
+                /** @description Whether a new contact was created. */
+                created: boolean;
+                contact: components["schemas"]["ContactDetail"];
+            } | {
+                error: {
+                    code: components["schemas"]["ErrorCode"];
+                    message: string;
+                    /** @description Each field the request got wrong: on `VALIDATION_ERROR` and `DRAFT_INCOMPLETE`. */
+                    errors?: components["schemas"]["FieldError"][];
+                    /** @description What else the error carries, by `code`: see that code's description. */
+                    details?: unknown;
+                    requestId?: string;
+                };
+            })[];
+        };
+        DeleteContactsResult: {
+            results: {
+                /** @description The contact as named in the request. */
+                contact: components["schemas"]["ContactIdentifier"];
+                /**
+                 * @description `send_in_progress`: a message is being handed to the provider; retry shortly.
+                 * @enum {string}
+                 */
+                outcome: "deleted" | "not_found" | "send_in_progress";
+            }[];
+        };
+        SmsProviderBalance: {
+            /** @description A decimal string, in the provider's currency. */
+            amount: string;
+            currency: string;
+            /** Format: date-time */
+            checkedAt: string;
+        } | {
+            /** @description Why the balance could not be read. */
+            unavailable: string;
+        };
+        SmsConnection: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            provider: "twilio" | "infobip" | "termii";
+            name: string;
+            /** @description Twilio: the account sent through. */
+            accountSid?: string;
+            /** @description Infobip: the account's API host. */
+            apiBaseUrl?: string;
+            /** @description Termii: its DND route is on. */
+            dndRouteEnabled?: boolean;
+            /** @description A signing credential is set (Twilio's `authToken`, Infobip's `signingSecret`, Termii's `webhookSecret`), so callbacks it does not sign are refused. */
+            signingSecretSet: boolean;
+            blocked: {
+                /**
+                 * @description `credentials_refused`: replace the credentials. `insufficient_funds`: top up at the provider; sending resumes on its own.
+                 * @enum {string}
+                 */
+                reason: "credentials_refused" | "insufficient_funds";
+                /** Format: date-time */
+                since: string;
+            } | null;
+            /** @description Admins only; null for other roles. */
+            callbackUrls: {
+                /** @description Paste into the provider so replies (and STOP) reach Kirora: Twilio, on the number or Messaging Service; Infobip, on the number. */
+                inbound?: string;
+                /** @description Termii: paste as the account's delivery report webhook. */
+                reports?: string;
+            } | null;
+            /** @description Termii, on reading one connection: a delivery report has arrived, proving the pasted URL works. */
+            reportReceived?: boolean;
+            /** @description On reading one connection. */
+            balance?: components["schemas"]["SmsProviderBalance"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        ApiCaller: {
+            /** @description The workspace the request acts in. */
+            workspace: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+            };
+            /** @description The key making the request. */
+            apiKey: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+                /**
+                 * @description `agent` keys cannot send; see the agents guide.
+                 * @enum {string}
+                 */
+                kind: "integration" | "agent" | "partner";
+                /** @description The integration the key was made for, if any. */
+                source: ("zapier" | "n8n" | "segment" | "posthog") | null;
+                /** @description What the key may do. */
+                scopes: ("campaigns:read" | "campaigns:send" | "campaigns:write" | "contacts:read" | "contacts:write" | "contacts:delete" | "conversion-goals:read" | "conversion-goals:write" | "domains:read" | "domains:write" | "events:write" | "events:delete" | "forms:read" | "forms:write" | "lists:read" | "lists:write" | "journeys:activate" | "journeys:read" | "journeys:write" | "reports:read" | "segments:read" | "segments:write" | "tags:read" | "tags:write" | "templates:read" | "templates:write" | "transactional:send" | "attributes:read" | "attributes:write" | "events:read" | "messages:read" | "suppressions:read" | "suppressions:write" | "topics:read" | "topics:write" | "push:read" | "sms:read" | "workspaces:manage" | "embed:write" | "webhooks:read" | "webhooks:write")[];
+            };
+        };
+        /**
+         * @description Why the address is blocked.
+         * @enum {string}
+         */
+        SuppressionReason: "manual" | "imported" | "unsubscribed" | "bounced" | "complained" | "complained_transactional";
+        DeletedSuppressions: {
+            /** @description Addresses and phones unblocked. */
+            deletedCount: number;
+            /** @description Addresses and phones blocked by a bounce, complaint or unsubscribe, which stay blocked. */
+            notRemovable: string[];
+            /** @description Addresses and phones this workspace does not block itself. */
+            notFound: string[];
+        };
+        Suppression: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            channel: "email" | "sms";
+            /** @description The email address, or for `sms` the phone in E.164. */
+            address: string;
+            reason: components["schemas"]["SuppressionReason"];
+            /** @description True for `manual` and `imported`; bounces, complaints and unsubscribes cannot be removed. */
+            removable: boolean;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        AddedSuppressions: {
+            /** @description Newly blocked addresses and phones. */
+            addedCount: number;
+            /** @description Already blocked, for any reason; their reason is left as it was. */
+            alreadySuppressedCount: number;
+            /** @description Entries that are not an email address (in `emails`) or an E.164 phone (in `phones`), exactly as sent. */
+            invalid: string[];
         };
         ContactTopic: {
             /** Format: uuid */
@@ -6896,6 +7770,50 @@ export interface components {
             /** @description False when `count` is the cap and more contacts match; null with it. */
             countExact: boolean | null;
         };
+        SmsSender: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            connectionId: string;
+            /** @enum {string} */
+            provider: "twilio" | "infobip" | "termii";
+            /** @enum {string} */
+            kind: "long_code" | "toll_free" | "short_code" | "alphanumeric" | "messaging_service";
+            /** @description Twilio's PN…, MG… or SC… SID; Infobip's number or name; Termii's sender ID. */
+            providerResourceId: string;
+            /** @description As the provider shows it. */
+            providerName: string;
+            /** @description The admin's own name for it; null shows `providerName`. */
+            name: string | null;
+            /** @enum {string} */
+            source: "discovered" | "manual";
+            /** @description Hidden from the pickers; what already names it still sends. */
+            hidden: boolean;
+            /** @description It can send: its provider still lists it and its connection is not refused. */
+            available: boolean;
+            unlistedSince: string | null;
+            acceptsReplies: boolean;
+            /** @description A STOP reply to it opts the contact out, so a marketing SMS from it may say "Reply STOP" instead of carrying the opt-out link. */
+            actsOnStop: boolean;
+            inboundReceivedAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        SmsSenderGroup: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            members: {
+                /** Format: uuid */
+                senderId: string;
+                /** @description ISO 3166-1 alpha-2 codes this member serves; null makes it the fallback for every country no other member names. */
+                destinationCountries: string[] | null;
+            }[];
+            /** @description Every member acts on a STOP reply, so the opt-out link may be left out. */
+            actsOnStop: boolean;
+            /** Format: date-time */
+            createdAt: string;
+        };
         EmailBlocker: {
             /**
              * @description What blocks it, for code to branch on.
@@ -6926,7 +7844,7 @@ export interface components {
                 /** @description Contacts with no email address. */
                 missingEmail: number;
             };
-            /** @description Sending skips a contact (`missing_merge_tag`) when a contact tag in the email has no value for them and no default (`{{ contact.firstName | default: "there" }}`). These contacts are still in `eligibleRecipientCount`. Tags inside a repeat or conditional block are not counted, since the block may not show. */
+            /** @description Contacts a contact tag with no value and no default would skip at send time. */
             mergeTagSkipped: {
                 /** @description Eligible recipients a merge tag would skip, counted once however many tags they lack. */
                 count: number;
@@ -6972,6 +7890,56 @@ export interface components {
             /** @description Whether the push app is set up to send. */
             applicationReady: boolean;
         };
+        SmsCampaignEstimate: {
+            /** @description Segments one message takes. */
+            segmentsPerMessage: number;
+            /** @description `segmentsPerMessage` times the eligible recipients: about what the provider will bill. */
+            segments: number;
+            /** @description Recipients outside their SMS sending hours (the workspace's, else the defaults) when the campaign goes: their SMS waits until the hours open. */
+            waitingForSendingHours: number;
+            /** @description Per connection the campaign can send through. */
+            connections: {
+                /** Format: uuid */
+                connectionId: string;
+                /** @description Eligible recipients expected to go through this connection's senders. A sender group picks its member by the contact's country. */
+                recipients: number;
+                /** @description The provider balance, read at most every 5 minutes, or why it could not be read. */
+                balance: components["schemas"]["SmsProviderBalance"];
+            }[];
+        };
+        SmsBlocker: {
+            /**
+             * @description What blocks it, for code to branch on.
+             * @enum {string}
+             */
+            code: "draft_incomplete" | "sms_not_connected" | "no_eligible_recipients";
+            /** @description What to do about it, for the person or agent fixing it. */
+            message: string;
+            /** @description With `draft_incomplete`: the field still missing, such as `subject`. */
+            field?: string;
+        };
+        /** SMS channel */
+        SmsEligibility: {
+            /** @constant */
+            channel: "sms";
+            /** @description Contacts reachable on this channel after the exclusions: the number a send is sized by. */
+            eligibleRecipientCount: number;
+            /** @description What stops the SMS channel sending. */
+            blockers: components["schemas"]["SmsBlocker"][];
+            /** @description Contacts left out of the audience, by reason. */
+            excluded: {
+                /** @description Contacts without SMS consent. */
+                consentMissing: number;
+                /** @description Always 0: SMS has no topics, so a topic does not narrow who gets it. */
+                topicUnsubscribed: number;
+                /** @description Contacts whose SMS is blocked: they opted out, or their number is unsendable. */
+                suppressed: number;
+                /** @description Contacts with no phone number. */
+                missingPhone: number;
+            };
+            /** @description An estimate, never a reservation: the segments, and per connection its recipients and provider balance. */
+            estimate: components["schemas"]["SmsCampaignEstimate"] | null;
+        };
         CampaignBlocker: {
             /**
              * @description What blocks it, for code to branch on.
@@ -6997,25 +7965,25 @@ export interface components {
             audienceCount: number;
             /** @description Contacts in the campaign's list or segment left out because they are in one of its `exclusions`. */
             excludedByExclusions: number;
-            /** @description What stops the campaign as a whole: each missing field outside a channel's content is a `draft_incomplete` with its `field`, exactly as sending would refuse it. */
+            /** @description What stops the campaign as a whole. */
             blockers: components["schemas"]["CampaignBlocker"][];
             /** @description One entry per selected channel. */
-            channels: (components["schemas"]["EmailEligibility"] | components["schemas"]["PushEligibility"])[];
-            /** @description Cautions about the email's own content that never block it: `mostly_images` (under 250 characters of text beside images), `link_shortener`, `mismatched_link_text` (a link's text shows another domain), `shouting_subject` (mostly capitals or `!!`), `heavy_images` (uploaded images over 1 MB, or more than 15 images). There is no spam score: placement depends mostly on the sender's reputation. */
+            channels: (components["schemas"]["EmailEligibility"] | components["schemas"]["PushEligibility"] | components["schemas"]["SmsEligibility"])[];
+            /** @description Cautions about the email's own content that never block it. */
             contentWarnings: {
                 /** @enum {string} */
                 code: "mostly_images" | "link_shortener" | "mismatched_link_text" | "shouting_subject" | "heavy_images";
                 /** @description What to change, in plain words. */
                 message: string;
             }[];
-            /** @description The A/B test's expected split of the eligible recipients of the tested channel; `null` without a test. A version that reaches nobody scores 0, a tie goes to the lowest version, and the winner is sent to the rest even when the test reached nobody (version 1 then). */
+            /** @description The A/B test's expected split of the eligible recipients of the tested channel; `null` without a test. */
             abTestSplit: {
-                /** @description Eligible recipients each version is expected to reach in the test: the test share split evenly. Each contact is drawn on its own, so the real count varies around it, and a version can reach nobody: likely under 1, possible at a few. */
+                /** @description Eligible recipients each version is expected to reach in the test: the test share split evenly. */
                 expectedPerVersion: number;
                 /** @description Eligible recipients expected to wait for the winner: an expectation, like `expectedPerVersion`, drawn the same way. */
                 expectedRest: number;
             } | null;
-            /** @description Cautions about the A/B test that do not stop it: `empty_versions`, under one eligible recipient expected per version, so a version will likely reach nobody (always returned with `small_versions`, which it implies: show the stronger one); `small_versions`, fewer than 1,000 eligible recipients per version, too few for a reliable winner; `opens_measure`, opens decide, and machine opens (Apple Mail Privacy Protection, Gmail's prefetch, mail scanners) count unread email as opened. */
+            /** @description Cautions about the A/B test that do not stop it. */
             abTestWarnings: ("empty_versions" | "small_versions" | "opens_measure")[];
         };
         PushInstallation: {
@@ -7044,6 +8012,14 @@ export interface components {
             lastSeenAt: string;
             /** @description The Kirora SDK and version that last registered it; null from a server. */
             sdk: string | null;
+            /** @description The app's version, as last registered. */
+            appVersion: string | null;
+            /** @description The OS version, as last registered. */
+            osVersion: string | null;
+            /** @description The device's language, as last registered. */
+            locale: string | null;
+            /** @description The device's time zone, as last registered. */
+            timezone: string | null;
             /** Format: date-time */
             createdAt: string;
         };
@@ -7064,8 +8040,8 @@ export interface components {
                 /** @description True for a grant, false for a withdrawal. */
                 granted: boolean;
                 /** @enum {string} */
-                source: "dashboard" | "api" | "import" | "form" | "unsubscribe" | "system" | "sdk";
-                /** @description The form, when `source` is `form`. */
+                source: "dashboard" | "api" | "import" | "form" | "unsubscribe" | "system" | "sdk" | "keyword";
+                /** @description The Kirora form, when `source` is `form` (null for a form on another tool); the integration connection, for an `import` from an integration. */
                 sourceId: string | null;
                 /** @enum {string} */
                 actorType: "user" | "api_key" | "contact" | "system";
@@ -7105,13 +8081,17 @@ export interface components {
                 messageType: "marketing" | "transactional";
                 /** @enum {string} */
                 status: "queued" | "sending" | "skipped" | "sent" | "failed" | "delivered" | "bounced" | "complained";
-                /** @description The email address it went to; `null` for push. */
+                /** @description The email address it went to; `null` for push and SMS. */
                 recipientEmail: string | null;
+                /** @description The phone number an SMS went to; `null` for email and push. */
+                recipientPhone: string | null;
                 sentAt: string | null;
                 deliveredAt: string | null;
                 openedAt: string | null;
                 clickedAt: string | null;
                 unsubscribedAt: string | null;
+                /** @description When the contact replied to an SMS. */
+                repliedAt: string | null;
                 /** Format: date-time */
                 createdAt: string;
             }[];
@@ -7151,7 +8131,7 @@ export interface components {
             }[];
             pushDevices: {
                 /** @enum {string} */
-                kind: "apns_token" | "fcm_token" | "web_push_subscription";
+                kind: "apns_token" | "fcm_token" | "firebase_installation_id" | "web_push_subscription";
                 /**
                  * @description Notification permission on the device.
                  * @enum {string}
@@ -7217,6 +8197,8 @@ export interface components {
             country: string;
             /** @description IANA timezone; decides local-time sends and report days. */
             timezone: string;
+            /** @description ISO 4217; the currency its revenue totals convert into. */
+            currency: string;
             /**
              * @description `suspended` refuses every send in the workspace until it is resumed; `deleting` refuses them too, and the workspace is purged unless the deletion is cancelled.
              * @enum {string}
@@ -7406,15 +8388,31 @@ export interface operations {
                 /** @description Comma-separated channels, e.g. `email,push`: consent granted on each. */
                 consent?: string;
                 /** @description Whether email to the contact, or to its address, is suppressed. */
-                suppressed?: "true" | "false";
+                suppressed?: boolean;
                 /** @description Only members of this list. */
                 listId?: string;
-                /** @description The segment's members as stored at its last background sweep, so a contact that matches only since then is not in it yet. For the live answer, list the segment's contacts (`GET /v1/segments/{id}/contacts`). */
+                /** @description Only the segment's members as stored at its last background sweep. */
                 segmentId?: string;
+                /** @description Only customers the last scoring placed in this RFM group. */
+                rfmGroup?: "champions" | "loyal" | "cant_lose_them" | "potential_loyalists" | "new_customers" | "need_attention" | "about_to_sleep" | "at_risk" | "hibernating" | "lost";
+                /** @description Only contacts email lost at or after this time (inclusive): they withdrew email consent or were blocked, as audience growth's `lostContacts` counts them. */
+                emailLostAfter?: string;
+                /** @description Only contacts email lost before this time (exclusive). */
+                emailLostBefore?: string;
+                /** @description Only contacts with a push device lost at or after this time (inclusive). */
+                pushDeviceLostAfter?: string;
+                /** @description Only contacts with a push device lost before this time (exclusive). */
+                pushDeviceLostBefore?: string;
+                /** @description Only contacts lost for this reason, as audience growth's `lost` splits them; with the two bounds, those lost for it in that time. */
+                emailLostReason?: "unsubscribed" | "bounced" | "complained" | "blocked";
                 /** @description Only contacts created at or after this time (inclusive). */
                 createdAfter?: string;
                 /** @description Only contacts created before this time (exclusive). */
                 createdBefore?: string;
+                /** @description Only contacts first added this way (`recordSource.kind`). */
+                recordSource?: "dashboard" | "api" | "sdk" | "import" | "form" | "integration" | "transactional" | "unknown";
+                /** @description With `recordSource`, only contacts added by this source (`recordSource.id`). */
+                recordSourceId?: string;
             };
             header?: {
                 /** @description Partner keys only: the child workspace to act in, by the external id the partner gave it. Without it, a partner key acts in its own workspace. Any other key that sends it is refused with 403, and an unknown workspace is 404. */
@@ -7567,7 +8565,7 @@ export interface operations {
     getContact: {
         parameters: {
             query?: {
-                /** @description What `{id}` is: Kirora's id for the contact (`id`, the default), your own (`externalId`, as set with identify) or its email address (`email`, matched trimmed and without case). */
+                /** @description What `{id}` is: Kirora's id (`id`, the default), your own (`externalId`) or an email address (`email`). */
                 idType?: "id" | "externalId" | "email";
             };
             header?: {
@@ -7609,7 +8607,7 @@ export interface operations {
     deleteContact: {
         parameters: {
             query?: {
-                /** @description What `{id}` is: Kirora's id for the contact (`id`, the default), your own (`externalId`, as set with identify) or its email address (`email`, matched trimmed and without case). */
+                /** @description What `{id}` is: Kirora's id (`id`, the default), your own (`externalId`) or an email address (`email`). */
                 idType?: "id" | "externalId" | "email";
             };
             header?: {
@@ -7648,7 +8646,7 @@ export interface operations {
     updateContact: {
         parameters: {
             query?: {
-                /** @description What `{id}` is: Kirora's id for the contact (`id`, the default), your own (`externalId`, as set with identify) or its email address (`email`, matched trimmed and without case). */
+                /** @description What `{id}` is: Kirora's id (`id`, the default), your own (`externalId`) or an email address (`email`). */
                 idType?: "id" | "externalId" | "email";
             };
             header?: {
@@ -7743,7 +8741,7 @@ export interface operations {
     mergeContacts: {
         parameters: {
             query?: {
-                /** @description What `{id}` is: Kirora's id for the contact (`id`, the default), your own (`externalId`, as set with identify) or its email address (`email`, matched trimmed and without case). */
+                /** @description What `{id}` is: Kirora's id (`id`, the default), your own (`externalId`) or an email address (`email`). */
                 idType?: "id" | "externalId" | "email";
             };
             header?: {
@@ -7795,7 +8793,7 @@ export interface operations {
     getContactExport: {
         parameters: {
             query?: {
-                /** @description What `{id}` is: Kirora's id for the contact (`id`, the default), your own (`externalId`, as set with identify) or its email address (`email`, matched trimmed and without case). */
+                /** @description What `{id}` is: Kirora's id (`id`, the default), your own (`externalId`) or an email address (`email`). */
                 idType?: "id" | "externalId" | "email";
             };
             header?: {
@@ -7841,7 +8839,7 @@ export interface operations {
                 limit?: number;
                 /** @description Where the page starts: the previous page's `meta.pagination.nextCursor`. Omit it for the first page, and send the same filters with it. */
                 cursor?: string;
-                /** @description What `{id}` is: Kirora's id for the contact (`id`, the default), your own (`externalId`, as set with identify) or its email address (`email`, matched trimmed and without case). */
+                /** @description What `{id}` is: Kirora's id (`id`, the default), your own (`externalId`) or an email address (`email`). */
                 idType?: "id" | "externalId" | "email";
             };
             header?: {
@@ -7884,7 +8882,7 @@ export interface operations {
     listContactTopics: {
         parameters: {
             query?: {
-                /** @description What `{id}` is: Kirora's id for the contact (`id`, the default), your own (`externalId`, as set with identify) or its email address (`email`, matched trimmed and without case). */
+                /** @description What `{id}` is: Kirora's id (`id`, the default), your own (`externalId`) or an email address (`email`). */
                 idType?: "id" | "externalId" | "email";
             };
             header?: {
@@ -7926,7 +8924,7 @@ export interface operations {
     setContactTopic: {
         parameters: {
             query?: {
-                /** @description What `{id}` is: Kirora's id for the contact (`id`, the default), your own (`externalId`, as set with identify) or its email address (`email`, matched trimmed and without case). */
+                /** @description What `{id}` is: Kirora's id (`id`, the default), your own (`externalId`) or an email address (`email`). */
                 idType?: "id" | "externalId" | "email";
             };
             header?: {
@@ -7981,7 +8979,7 @@ export interface operations {
                 limit?: number;
                 /** @description Where the page starts: the previous page's `meta.pagination.nextCursor`. Omit it for the first page, and send the same filters with it. */
                 cursor?: string;
-                /** @description What `{id}` is: Kirora's id for the contact (`id`, the default), your own (`externalId`, as set with identify) or its email address (`email`, matched trimmed and without case). */
+                /** @description What `{id}` is: Kirora's id (`id`, the default), your own (`externalId`) or an email address (`email`). */
                 idType?: "id" | "externalId" | "email";
             };
             header?: {
@@ -8024,7 +9022,7 @@ export interface operations {
     registerPushInstallation: {
         parameters: {
             query?: {
-                /** @description What `{id}` is: Kirora's id for the contact (`id`, the default), your own (`externalId`, as set with identify) or its email address (`email`, matched trimmed and without case). */
+                /** @description What `{id}` is: Kirora's id (`id`, the default), your own (`externalId`) or an email address (`email`). */
                 idType?: "id" | "externalId" | "email";
             };
             header?: {
@@ -8092,7 +9090,7 @@ export interface operations {
     deletePushInstallation: {
         parameters: {
             query?: {
-                /** @description What `{id}` is: Kirora's id for the contact (`id`, the default), your own (`externalId`, as set with identify) or its email address (`email`, matched trimmed and without case). */
+                /** @description What `{id}` is: Kirora's id (`id`, the default), your own (`externalId`) or an email address (`email`). */
                 idType?: "id" | "externalId" | "email";
             };
             header?: {
@@ -8214,6 +9212,45 @@ export interface operations {
             409: components["responses"]["Conflict"];
             413: components["responses"]["PayloadTooLarge"];
             415: components["responses"]["UnsupportedMediaType"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalServerError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    getEvent: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Partner keys only: the child workspace to act in, by the external id the partner gave it. Without it, a partner key acts in its own workspace. Any other key that sends it is refused with 403, and an unknown workspace is 404. */
+                "Kirora-Workspace"?: components["parameters"]["KiroraWorkspace"];
+            };
+            path: {
+                /** @description The event's `id`, accepted or rejected, as the log lists it. */
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The event. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["Event"];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalServerError"];
             503: components["responses"]["ServiceUnavailable"];
@@ -8672,11 +9709,11 @@ export interface operations {
                 /** @description Only campaigns in this status. */
                 status?: "draft" | "scheduled" | "sending" | "testing" | "sent" | "cancelled";
                 /** @description `true` lists archived campaigns only; unset or `false` leaves them out. */
-                archived?: "true" | "false";
+                archived?: boolean;
                 /** @description Only items carrying this tag, its name matched without case. */
                 tag?: string;
                 /** @description `true`: only campaigns waiting in the agent review queue; `false`: only those not. */
-                pendingAgentReview?: "true" | "false";
+                pendingAgentReview?: boolean;
             };
             header?: {
                 /** @description Partner keys only: the child workspace to act in, by the external id the partner gave it. Without it, a partner key acts in its own workspace. Any other key that sends it is refused with 403, and an unknown workspace is 404. */
@@ -9008,21 +10045,25 @@ export interface operations {
                 /** @description Only the transactional sends that carried this `correlationId`. */
                 correlationId?: string;
                 /** @description `true`: handed to the provider, whatever happened after; `false`: never sent (queued, failed before sending or skipped). */
-                sent?: "true" | "false";
+                sent?: boolean;
                 /** @description `true`: delivery was confirmed, even if a complaint or bounce came later; `false`: never confirmed. */
-                delivered?: "true" | "false";
+                delivered?: boolean;
                 /** @description `true`: a hard bounce was recorded, even if a complaint came later; `false`: none. A test send's acted-out bounce is no recorded bounce. */
-                bounced?: "true" | "false";
+                bounced?: boolean;
                 /** @description `true`: a complaint was recorded; `false`: none. A test send's acted-out complaint is no recorded complaint. */
-                complained?: "true" | "false";
+                complained?: boolean;
                 /** @description `true`: opened (or clicked) at least once; `false`: never. */
-                opened?: "true" | "false";
+                opened?: boolean;
                 /** @description `true`: a link clicked at least once; `false`: never. */
-                clicked?: "true" | "false";
+                clicked?: boolean;
                 /** @description Only messages accepted at or after this time (inclusive). */
                 createdAfter?: string;
                 /** @description Only messages accepted before this time (exclusive). */
                 createdBefore?: string;
+                /** @description Only messages the send reports count at or after this time (inclusive). */
+                countedAfter?: string;
+                /** @description Only messages the send reports count before this time (exclusive), in the same sense. */
+                countedBefore?: string;
             };
             header?: {
                 /** @description Partner keys only: the child workspace to act in, by the external id the partner gave it. Without it, a partner key acts in its own workspace. Any other key that sends it is refused with 403, and an unknown workspace is 404. */
@@ -9104,9 +10145,13 @@ export interface operations {
                 limit?: number;
                 /** @description Where the page starts: the previous page's `meta.pagination.nextCursor`. Omit it for the first page, and send the same filters with it. */
                 cursor?: string;
-                /** @description One address, matched trimmed and without case: is it blocked? */
+                /** @description The list to read: `email` addresses (the default) or `sms` phones. */
+                channel?: "email" | "sms";
+                /** @description One address, matched trimmed and without case: is it blocked? The `email` list only. */
                 email?: string;
-                /** @description Case-insensitive part of the address. */
+                /** @description One phone, in E.164: is it blocked? The `sms` list only. */
+                phone?: string;
+                /** @description Case-insensitive part of the address or phone. */
                 query?: string;
                 /** @description Only blocks with this reason. */
                 reason?: components["schemas"]["SuppressionReasonInput"];
@@ -9236,6 +10281,234 @@ export interface operations {
             409: components["responses"]["Conflict"];
             413: components["responses"]["PayloadTooLarge"];
             415: components["responses"]["UnsupportedMediaType"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalServerError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    listSmsConnections: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Partner keys only: the child workspace to act in, by the external id the partner gave it. Without it, a partner key acts in its own workspace. Any other key that sends it is refused with 403, and an unknown workspace is 404. */
+                "Kirora-Workspace"?: components["parameters"]["KiroraWorkspace"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The workspace's SMS connections. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["SmsConnection"][];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalServerError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    getSmsConnection: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Partner keys only: the child workspace to act in, by the external id the partner gave it. Without it, a partner key acts in its own workspace. Any other key that sends it is refused with 403, and an unknown workspace is 404. */
+                "Kirora-Workspace"?: components["parameters"]["KiroraWorkspace"];
+            };
+            path: {
+                /** @description The sms connection's id. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The SMS connection. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["SmsConnection"];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalServerError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    listSmsSenders: {
+        parameters: {
+            query?: {
+                /** @description true lists only hidden senders; unset lists those not hidden. */
+                hidden?: boolean;
+            };
+            header?: {
+                /** @description Partner keys only: the child workspace to act in, by the external id the partner gave it. Without it, a partner key acts in its own workspace. Any other key that sends it is refused with 403, and an unknown workspace is 404. */
+                "Kirora-Workspace"?: components["parameters"]["KiroraWorkspace"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The workspace's SMS senders. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["SmsSender"][];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalServerError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    getSmsSender: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Partner keys only: the child workspace to act in, by the external id the partner gave it. Without it, a partner key acts in its own workspace. Any other key that sends it is refused with 403, and an unknown workspace is 404. */
+                "Kirora-Workspace"?: components["parameters"]["KiroraWorkspace"];
+            };
+            path: {
+                /** @description The sms sender's id. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The SMS sender. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["SmsSender"];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalServerError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    listSmsSenderGroups: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Partner keys only: the child workspace to act in, by the external id the partner gave it. Without it, a partner key acts in its own workspace. Any other key that sends it is refused with 403, and an unknown workspace is 404. */
+                "Kirora-Workspace"?: components["parameters"]["KiroraWorkspace"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The workspace's SMS sender groups. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["SmsSenderGroup"][];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalServerError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    getSmsSenderGroup: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Partner keys only: the child workspace to act in, by the external id the partner gave it. Without it, a partner key acts in its own workspace. Any other key that sends it is refused with 403, and an unknown workspace is 404. */
+                "Kirora-Workspace"?: components["parameters"]["KiroraWorkspace"];
+            };
+            path: {
+                /** @description The sms sender group's id. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The SMS sender group. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["SmsSenderGroup"];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalServerError"];
             503: components["responses"]["ServiceUnavailable"];
